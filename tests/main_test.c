@@ -3,6 +3,8 @@
 #include "aiv-unit.h"
 #include "aiv_vector.h"
 #include "game_config.h"
+#include "game_state.h"
+#include "game_utils.h"
 
 AIV_UNIT_TEST(test_screen_config)
 {
@@ -25,4 +27,95 @@ AIV_UNIT_TEST(test_aiv_vector_basic)
     aiv_vector_destroy(&vec);
 }
 
-AIV_UNIT_RUNNER(test_screen_config, test_aiv_vector_basic);
+AIV_UNIT_TEST(test_vec_remove_swap_and_clear)
+{
+    aiv_vector_t vec;
+    aiv_vector_init(&vec, sizeof(int));
+
+    int a = 10, b = 20, c = 30;
+    aiv_vector_add(&vec, &a);
+    aiv_vector_add(&vec, &b);
+    aiv_vector_add(&vec, &c);
+
+    vec_remove_swap(&vec, 0);
+    AIV_UNIT_INT_EQ(2, (int)aiv_vector_size(&vec));
+    AIV_UNIT_INT_EQ(30, *(int *)aiv_vector_at(&vec, 0));
+    AIV_UNIT_INT_EQ(20, *(int *)aiv_vector_at(&vec, 1));
+
+    vec_clear(&vec);
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&vec));
+
+    aiv_vector_destroy(&vec);
+}
+
+AIV_UNIT_TEST(test_rect_overlaps)
+{
+    Rect a = {0.0f, 0.0f, 32.0f, 32.0f};
+    Rect b = {16.0f, 16.0f, 32.0f, 32.0f};
+    Rect c = {32.0f, 0.0f, 32.0f, 32.0f};
+
+    AIV_UNIT_TRUE(rect_overlaps(a, b));
+    AIV_UNIT_TRUE(!rect_overlaps(a, c));
+}
+
+AIV_UNIT_TEST(test_game_state_lifecycle_and_reset)
+{
+    GameState state;
+    game_state_init(&state);
+
+    AIV_UNIT_INT_EQ(SCREEN_MENU, (int)state.screen);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
+    AIV_UNIT_INT_EQ(PLAYER_START_LIVES, state.player.lives);
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.enemies));
+
+    Bullet bullet = {0};
+    bullet.active = true;
+    aiv_vector_add(&state.bullets, &bullet);
+    state.score = 1500;
+    state.wave = 3;
+
+    game_state_reset(&state);
+
+    AIV_UNIT_INT_EQ(0, state.score);
+    AIV_UNIT_INT_EQ(1500, state.high_score);
+    AIV_UNIT_INT_EQ(1, state.wave);
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+
+    game_state_destroy(&state);
+    AIV_UNIT_TRUE(state.bullets.items == NULL);
+    AIV_UNIT_TRUE(state.enemies.items == NULL);
+}
+
+AIV_UNIT_TEST(test_game_state_screen_transitions)
+{
+    GameState state;
+    game_state_init(&state);
+
+    PlayerInput input = {0};
+    input.confirm = true;
+    game_state_update(&state, &input, 1.0f / 60.0f);
+    AIV_UNIT_INT_EQ(SCREEN_PLAYING, (int)state.screen);
+
+    input.confirm = false;
+    input.pause = true;
+    game_state_update(&state, &input, 1.0f / 60.0f);
+    AIV_UNIT_TRUE(state.paused);
+
+    state.screen = SCREEN_GAME_OVER;
+    input.pause = false;
+    input.confirm = true;
+    game_state_update(&state, &input, 1.0f / 60.0f);
+    AIV_UNIT_INT_EQ(SCREEN_PLAYING, (int)state.screen);
+    AIV_UNIT_TRUE(!state.paused);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_RUNNER(
+    test_screen_config,
+    test_aiv_vector_basic,
+    test_vec_remove_swap_and_clear,
+    test_rect_overlaps,
+    test_game_state_lifecycle_and_reset,
+    test_game_state_screen_transitions);

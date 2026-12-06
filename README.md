@@ -19,7 +19,6 @@ Vertical scrolling shoot 'em up inspired by **1945**, developed in **C (C99)** u
 
 ### Prerequisites
 - C99 compiler (MSVC / Visual Studio or Clang)
-- CMake 3.16+
 - Git
 
 ### Project Structure

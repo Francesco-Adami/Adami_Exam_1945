@@ -1,19 +1,34 @@
 #include "raylib.h"
 #include "game_config.h"
+#include "game_state.h"
+#include "input.h"
+#include "renderer.h"
 
 int main(void)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, GAME_TITLE);
     SetTargetFPS(TARGET_FPS);
 
+    GameState state;
+    Renderer renderer;
+
+    game_state_init(&state);
+    renderer_init(&renderer);
+
     while (!WindowShouldClose())
     {
+        float dt = GetFrameTime();
+        PlayerInput input = input_poll();
+
+        game_state_update(&state, &input, dt);
+
         BeginDrawing();
-        ClearBackground((Color){0, 82, 172, 255});
-        DrawText("1945 - Project Setup Ready", 170, 225, 20, RAYWHITE);
+        renderer_draw(&renderer, &state);
         EndDrawing();
     }
 
+    renderer_destroy(&renderer);
+    game_state_destroy(&state);
     CloseWindow();
     return 0;
 }

@@ -1,9 +1,16 @@
 #ifndef GAME_CONFIG_H
 #define GAME_CONFIG_H
 
-#define SCREEN_WIDTH  640
-#define SCREEN_HEIGHT 480
-#define TARGET_FPS    60
-#define GAME_TITLE    "1945"
+#define SCREEN_WIDTH       640
+#define SCREEN_HEIGHT      480
+#define TARGET_FPS         60
+#define GAME_TITLE         "1945"
+
+#define PLAYER_WIDTH       32.0f
+#define PLAYER_HEIGHT      32.0f
+#define PLAYER_SPEED       240.0f
+#define PLAYER_MAX_HP      3
+#define PLAYER_START_LIVES 3
+#define SCROLL_SPEED       60.0f
 
 #endif // GAME_CONFIG_H
