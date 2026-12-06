@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdbool.h>
 
 #include "aiv-unit.h"
@@ -5,6 +6,11 @@
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
+
+static bool float_near(float a, float b, float eps)
+{
+    return fabsf(a - b) <= eps;
+}
 
 AIV_UNIT_TEST(test_screen_config)
 {
@@ -138,6 +144,95 @@ AIV_UNIT_TEST(test_player_animation_loop)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_player_movement_cardinal)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    float dt = 0.5f;
+    float start_x = state.player.pos.x;
+    float start_y = state.player.pos.y;
+
+    PlayerInput input = {0};
+    input.move_x = 1.0f;
+    game_state_update(&state, &input, dt);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, start_x + PLAYER_SPEED * dt, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, start_y, 0.01f));
+
+    input.move_x = -1.0f;
+    game_state_update(&state, &input, dt);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, start_x, 0.01f));
+
+    input.move_x = 0.0f;
+    input.move_y = -1.0f;
+    game_state_update(&state, &input, dt);
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, start_y - PLAYER_SPEED * dt, 0.01f));
+
+    input.move_y = 1.0f;
+    game_state_update(&state, &input, dt);
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, start_y, 0.01f));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_player_movement_diagonal_normalized)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.player.pos.x = 200.0f;
+    state.player.pos.y = 200.0f;
+
+    float dt = 0.25f;
+    PlayerInput input = {0};
+    input.move_x = 1.0f;
+    input.move_y = -1.0f;
+    game_state_update(&state, &input, dt);
+
+    float dx = state.player.pos.x - 200.0f;
+    float dy = state.player.pos.y - 200.0f;
+    float dist = sqrtf(dx * dx + dy * dy);
+
+    AIV_UNIT_TRUE(float_near(dist, PLAYER_SPEED * dt, 0.01f));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_player_movement_clamping)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    PlayerInput input = {0};
+    input.move_x = -1.0f;
+    input.move_y = -1.0f;
+    game_state_update(&state, &input, 10.0f);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, 0.0f, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, 0.0f, 0.01f));
+
+    input.move_x = 1.0f;
+    input.move_y = 1.0f;
+    game_state_update(&state, &input, 10.0f);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, (float)SCREEN_WIDTH - PLAYER_WIDTH, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, (float)SCREEN_HEIGHT - PLAYER_HEIGHT, 0.01f));
+
+    float clamped_x = state.player.pos.x;
+    state.paused = true;
+    input.move_x = -1.0f;
+    input.move_y = 0.0f;
+    game_state_update(&state, &input, 0.5f);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, clamped_x, 0.01f));
+
+    state.paused = false;
+    state.player.active = false;
+    game_state_update(&state, &input, 0.5f);
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, clamped_x, 0.01f));
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
@@ -145,4 +240,7 @@ AIV_UNIT_RUNNER(
     test_rect_overlaps,
     test_game_state_lifecycle_and_reset,
     test_game_state_screen_transitions,
-    test_player_animation_loop);
+    test_player_animation_loop,
+    test_player_movement_cardinal,
+    test_player_movement_diagonal_normalized,
+    test_player_movement_clamping);

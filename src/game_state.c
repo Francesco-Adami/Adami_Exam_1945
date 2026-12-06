@@ -4,6 +4,7 @@
 
 #include "game_config.h"
 #include "game_utils.h"
+#include "player.h"
 
 #include <stdio.h>
 
@@ -31,24 +32,6 @@ void activate_menu_button(GameState *state)
     default:
         break;
     }
-}
-
-static void player_reset_defaults(Player *player)
-{
-    player->w = PLAYER_WIDTH;
-    player->h = PLAYER_HEIGHT;
-    player->pos.x = (SCREEN_WIDTH - player->w) * 0.5f;
-    player->pos.y = SCREEN_HEIGHT - player->h - 32.0f;
-    player->speed = PLAYER_SPEED;
-    player->max_hp = PLAYER_MAX_HP;
-    player->hp = PLAYER_MAX_HP;
-    player->lives = PLAYER_START_LIVES;
-    player->fire_cooldown = 0.0f;
-    player->invuln_timer = 0.0f;
-    player->weapon_level = 1;
-    player->anim_frame = 0;
-    player->anim_timer = 0.0f;
-    player->active = true;
 }
 
 void game_state_init(GameState *state)
@@ -87,7 +70,7 @@ void game_state_reset(GameState *state)
     vec_clear(&state->explosions);
     vec_clear(&state->powerups);
 
-    player_reset_defaults(&state->player);
+    player_reset(&state->player);
     state->score = 0;
     state->wave = 1;
     state->elapsed_time = 0.0f;
@@ -164,15 +147,7 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
             state->scroll_y -= (float)SCREEN_HEIGHT;
         }
 
-        if (state->player.active)
-        {
-            state->player.anim_timer += dt;
-            while (state->player.anim_timer >= PLAYER_ANIM_FRAME_DURATION)
-            {
-                state->player.anim_timer -= PLAYER_ANIM_FRAME_DURATION;
-                state->player.anim_frame = (state->player.anim_frame + 1) % PLAYER_ANIM_FRAME_COUNT;
-            }
-        }
+        player_update(&state->player, input, dt);
         break;
 
     case SCREEN_GAME_OVER:
