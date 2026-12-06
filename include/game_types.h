@@ -41,6 +41,8 @@ typedef struct Player
     float fire_cooldown;
     float invuln_timer;
     int weapon_level;
+    int anim_frame;
+    float anim_timer;
     bool active;
 } Player;
 

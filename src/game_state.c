@@ -46,6 +46,8 @@ static void player_reset_defaults(Player *player)
     player->fire_cooldown = 0.0f;
     player->invuln_timer = 0.0f;
     player->weapon_level = 1;
+    player->anim_frame = 0;
+    player->anim_timer = 0.0f;
     player->active = true;
 }
 
@@ -160,6 +162,16 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
         if (state->scroll_y >= (float)SCREEN_HEIGHT)
         {
             state->scroll_y -= (float)SCREEN_HEIGHT;
+        }
+
+        if (state->player.active)
+        {
+            state->player.anim_timer += dt;
+            while (state->player.anim_timer >= PLAYER_ANIM_FRAME_DURATION)
+            {
+                state->player.anim_timer -= PLAYER_ANIM_FRAME_DURATION;
+                state->player.anim_frame = (state->player.anim_frame + 1) % PLAYER_ANIM_FRAME_COUNT;
+            }
         }
         break;
 

@@ -9,8 +9,10 @@
 #define PLAYER_WIDTH       32.0f
 #define PLAYER_HEIGHT      32.0f
 #define PLAYER_SPEED       240.0f
-#define PLAYER_MAX_HP      3
-#define PLAYER_START_LIVES 3
-#define SCROLL_SPEED       60.0f
+#define PLAYER_MAX_HP              3
+#define PLAYER_START_LIVES         3
+#define PLAYER_ANIM_FRAME_COUNT    3
+#define PLAYER_ANIM_FRAME_DURATION 0.08f
+#define SCROLL_SPEED               60.0f
 
 #endif // GAME_CONFIG_H

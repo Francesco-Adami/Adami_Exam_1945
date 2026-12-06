@@ -112,10 +112,37 @@ AIV_UNIT_TEST(test_game_state_screen_transitions)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_player_animation_loop)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    PlayerInput input = {0};
+
+    AIV_UNIT_INT_EQ(0, state.player.anim_frame);
+
+    game_state_update(&state, &input, PLAYER_ANIM_FRAME_DURATION);
+    AIV_UNIT_INT_EQ(1, state.player.anim_frame);
+
+    game_state_update(&state, &input, PLAYER_ANIM_FRAME_DURATION);
+    AIV_UNIT_INT_EQ(2, state.player.anim_frame);
+
+    game_state_update(&state, &input, PLAYER_ANIM_FRAME_DURATION);
+    AIV_UNIT_INT_EQ(0, state.player.anim_frame);
+
+    state.paused = true;
+    game_state_update(&state, &input, PLAYER_ANIM_FRAME_DURATION);
+    AIV_UNIT_INT_EQ(0, state.player.anim_frame);
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
     test_vec_remove_swap_and_clear,
     test_rect_overlaps,
     test_game_state_lifecycle_and_reset,
-    test_game_state_screen_transitions);
+    test_game_state_screen_transitions,
+    test_player_animation_loop);

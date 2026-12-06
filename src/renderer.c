@@ -31,16 +31,21 @@ static void draw_play_background(const Renderer *renderer, float scroll_y)
     }
 }
 
-static void draw_playing(const GameState *state)
+static void draw_playing(const Renderer *renderer, const GameState *state)
 {
     if (state->player.active)
     {
-        DrawRectangle(
-            (int)state->player.pos.x,
-            (int)state->player.pos.y,
-            (int)state->player.w,
-            (int)state->player.h,
-            YELLOW);
+        static const SpriteID PLAYER_ANIM_SPRITES[PLAYER_ANIM_FRAME_COUNT] = {
+            PLAYER_SPRITE_0,
+            PLAYER_SPRITE_1,
+            PLAYER_SPRITE_2
+        };
+
+        Vector2 pos = (Vector2){(float)(int)state->player.pos.x,
+                                (float)(int)state->player.pos.y};
+        int frame = state->player.anim_frame % PLAYER_ANIM_FRAME_COUNT;
+
+        draw_sprite(renderer->atlas, PLAYER_ANIM_SPRITES[frame], pos);
     }
 
     for (size_t i = 0; i < state->bullets.count; ++i)
@@ -125,7 +130,7 @@ void renderer_draw(const Renderer *renderer, const GameState *state)
 
     case SCREEN_PLAYING:
         draw_play_background(renderer, state->scroll_y);
-        draw_playing(state);
+        draw_playing(renderer, state);
         break;
 
     case SCREEN_GAME_OVER:
