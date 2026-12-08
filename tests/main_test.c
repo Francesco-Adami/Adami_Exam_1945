@@ -3,6 +3,7 @@
 
 #include "aiv-unit.h"
 #include "aiv_vector.h"
+#include "bullet.h"
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
@@ -216,7 +217,7 @@ AIV_UNIT_TEST(test_player_movement_clamping)
     input.move_y = 1.0f;
     game_state_update(&state, &input, 10.0f);
     AIV_UNIT_TRUE(float_near(state.player.pos.x, (float)SCREEN_WIDTH - PLAYER_WIDTH, 0.01f));
-    AIV_UNIT_TRUE(float_near(state.player.pos.y, (float)SCREEN_HEIGHT - PLAYER_HEIGHT, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.player.pos.y, (float)SCREEN_HEIGHT - PLAYER_HEIGHT - HUD_HEIGHT, 0.01f));
 
     float clamped_x = state.player.pos.x;
     state.paused = true;
@@ -233,6 +234,64 @@ AIV_UNIT_TEST(test_player_movement_clamping)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_player_shooting_and_cooldown)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    PlayerInput input = {0};
+    input.shoot = true;
+
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+
+    const Bullet *b = (const Bullet *)aiv_vector_at(&state.bullets, 0);
+    AIV_UNIT_INT_EQ(BULLET_PLAYER, (int)b->owner);
+    AIV_UNIT_TRUE(b->vel.y < 0.0f);
+
+    // Still in cooldown: no second bullet yet
+    game_state_update(&state, &input, 0.05f);
+    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+
+    // Cooldown elapsed: spawns a second bullet
+    game_state_update(&state, &input, PLAYER_FIRE_COOLDOWN);
+    AIV_UNIT_INT_EQ(2, (int)aiv_vector_size(&state.bullets));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_bullet_movement_and_despawn)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    PlayerInput input = {0};
+    input.shoot = true;
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+
+    float y_before = ((const Bullet *)aiv_vector_at(&state.bullets, 0))->pos.y;
+
+    input.shoot = false;
+    game_state_update(&state, &input, 0.1f);
+    float y_after = ((const Bullet *)aiv_vector_at(&state.bullets, 0))->pos.y;
+    AIV_UNIT_TRUE(float_near(y_after, y_before - PLAYER_BULLET_SPEED * 0.1f, 0.01f));
+
+    // Advance enough time to fly past top edge and despawn
+    game_state_update(&state, &input, 2.0f);
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+
+    // Enemy bullet flying downward despawns past HUD top
+    bullet_spawn_enemy(&state.bullets, (Vector2){100.0f, (float)SCREEN_HEIGHT - HUD_HEIGHT - 10.0f}, (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+    game_state_update(&state, &input, 0.5f);
+    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
@@ -243,4 +302,6 @@ AIV_UNIT_RUNNER(
     test_player_animation_loop,
     test_player_movement_cardinal,
     test_player_movement_diagonal_normalized,
-    test_player_movement_clamping);
+    test_player_movement_clamping,
+    test_player_shooting_and_cooldown,
+    test_bullet_movement_and_despawn);

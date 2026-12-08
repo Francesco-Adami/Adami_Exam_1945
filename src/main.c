@@ -7,6 +7,11 @@
 int main(void)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, GAME_TITLE);
+    // TODO
+    // SetWindowIcon(icon);
+    // UnloadImage(icon);
+
+    
     SetTargetFPS(TARGET_FPS);
 
     GameState state;

@@ -2,6 +2,7 @@
 
 #include "game_state.h"
 
+#include "bullet.h"
 #include "game_config.h"
 #include "game_utils.h"
 #include "player.h"
@@ -148,6 +149,8 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
         }
 
         player_update(&state->player, input, dt);
+        player_try_shoot(&state->player, input, &state->bullets);
+        bullets_update(&state->bullets, dt);
         break;
 
     case SCREEN_GAME_OVER:

@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "bullet.h"
 #include "game_config.h"
 #include "game_utils.h"
 
@@ -15,7 +16,7 @@ void player_reset(Player *player)
     player->w = PLAYER_WIDTH;
     player->h = PLAYER_HEIGHT;
     player->pos.x = (SCREEN_WIDTH - player->w) * 0.5f;
-    player->pos.y = SCREEN_HEIGHT - player->h - 32.0f;
+    player->pos.y = SCREEN_HEIGHT - HUD_HEIGHT - player->h - 32.0f;
     player->speed = PLAYER_SPEED;
     player->max_hp = PLAYER_MAX_HP;
     player->hp = PLAYER_MAX_HP;
@@ -52,7 +53,25 @@ void player_update(Player *player, const PlayerInput *input, float dt)
             player->pos.x += dx * player->speed * dt;
             player->pos.y += dy * player->speed * dt;
             player->pos.x = clampf(player->pos.x, 0.0f, (float)SCREEN_WIDTH - player->w);
-            player->pos.y = clampf(player->pos.y, 0.0f, (float)SCREEN_HEIGHT - player->h);
+            player->pos.y = clampf(player->pos.y, 0.0f, (float)SCREEN_HEIGHT - player->h - HUD_HEIGHT);
+        }
+    }
+
+    if (player->fire_cooldown > 0.0f)
+    {
+        player->fire_cooldown -= dt;
+        if (player->fire_cooldown < 0.0f)
+        {
+            player->fire_cooldown = 0.0f;
+        }
+    }
+
+    if (player->invuln_timer > 0.0f)
+    {
+        player->invuln_timer -= dt;
+        if (player->invuln_timer < 0.0f)
+        {
+            player->invuln_timer = 0.0f;
         }
     }
 
@@ -62,4 +81,21 @@ void player_update(Player *player, const PlayerInput *input, float dt)
         player->anim_timer -= PLAYER_ANIM_FRAME_DURATION;
         player->anim_frame = (player->anim_frame + 1) % PLAYER_ANIM_FRAME_COUNT;
     }
+}
+
+bool player_try_shoot(Player *player, const PlayerInput *input, aiv_vector_t *bullets)
+{
+    if (!player || !input || !bullets || !player->active)
+    {
+        return false;
+    }
+
+    if (!input->shoot || player->fire_cooldown > 0.0f)
+    {
+        return false;
+    }
+
+    bullet_spawn_player(bullets, player);
+    player->fire_cooldown = PLAYER_FIRE_COOLDOWN;
+    return true;
 }

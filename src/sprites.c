@@ -10,9 +10,21 @@ const Rectangle ATLAS_RECTS[SPRITE_COUNT] = {
     [PLAYER_SPRITE_0] = {301, 103, 64, 64},
     [PLAYER_SPRITE_1] = {301, 169, 64, 64},
     [PLAYER_SPRITE_2] = {301, 235, 64, 64},
+    [PLANE_HUD_ICON] = {703, 404, 115, 58},
+    [PLAYER_LIFE_ICON] = {202, 268, 32, 32},
+    [PLAYER_LIFE_BAR] = {372, 211, 130, 14},
+    [LIFE_BAR_FULL] = {505, 213, 7, 10},
+    [SCORE_TEXT] = {574, 161, 60, 14},
+    [PLAYER_BULLET_SPRITE] = {47, 175, 11, 21},
+    [ENEMY_BULLET_SPRITE] = {279, 147, 10, 11},
 };
 
 void draw_sprite(Texture2D atlas, SpriteID id, Vector2 pos)
 {
     DrawTextureRec(atlas, ATLAS_RECTS[id], pos, WHITE);
+}
+
+void draw_sprite_tinted(Texture2D atlas, SpriteID id, Vector2 pos, Color color)
+{
+    DrawTextureRec(atlas, ATLAS_RECTS[id], pos, color);
 }

@@ -24,11 +24,61 @@ static void draw_play_background(const Renderer *renderer, float scroll_y)
 
     for (int i = 0; i < SCREEN_WIDTH; i += 32)
     {
-        for (int y = offset_y - 32; y < SCREEN_HEIGHT; y += 32)
+        for (int y = offset_y - 32; y < SCREEN_HEIGHT - 64; y += 32)
         {
             draw_sprite(renderer->atlas, BACKGROUND_0, (Vector2){i, y});
         }
     }
+}
+
+static void draw_player_hud(const Renderer *renderer, const GameState *state)
+{
+    float y = SCREEN_HEIGHT - HUD_HEIGHT;
+
+    // Sfondo grigio scuro a tutta larghezza
+    DrawRectangle(0, y, SCREEN_WIDTH, HUD_HEIGHT, DARKGRAY);
+
+    // bordo chiaro sottile attorno al pannello
+    DrawRectangleLines(0, y, SCREEN_WIDTH, HUD_HEIGHT, GRAY);
+
+    // PLAYER ICON
+    float right_margin = 15.0f;
+    float sprite_pos_x = SCREEN_WIDTH - ATLAS_RECTS[PLANE_HUD_ICON].width - right_margin;
+    float sprite_pos_y = y + (HUD_HEIGHT - ATLAS_RECTS[PLANE_HUD_ICON].height) / 2.0f;
+    draw_sprite(renderer->atlas, PLANE_HUD_ICON, (Vector2){sprite_pos_x, sprite_pos_y});
+
+    // LIVES
+    float left_margin = 5.0f;
+    float icons_padding = 2.0f;
+    sprite_pos_y = y + 4.0f;
+    for (size_t i = 0; i < state->player.lives; ++i)
+    {
+        sprite_pos_x = ATLAS_RECTS[PLAYER_LIFE_ICON].width + left_margin + icons_padding * i + ATLAS_RECTS[PLAYER_LIFE_ICON].width * i;
+        draw_sprite(renderer->atlas, PLAYER_LIFE_ICON, (Vector2){sprite_pos_x, sprite_pos_y});
+    }
+
+    // BAR
+    sprite_pos_x = 24.0f;
+    sprite_pos_y = y + 40.0f;
+    draw_sprite(renderer->atlas, PLAYER_LIFE_BAR, (Vector2){sprite_pos_x, sprite_pos_y});
+
+    sprite_pos_x += 2.0f; // offset X per stare dentro la health bar
+    sprite_pos_y += 2.0f; // offset Y per stare dentro la health bar
+
+    for (size_t i = 0; i < state->player.hp && i < 18; i++) // 18 è il max di pezzi di health bar
+    {
+        float new_sprite_pos_x = sprite_pos_x + ATLAS_RECTS[LIFE_BAR_FULL].width * i;
+        draw_sprite_tinted(renderer->atlas, LIFE_BAR_FULL, (Vector2){new_sprite_pos_x, sprite_pos_y}, BLUE);
+    }
+
+    // SCORE
+    sprite_pos_x = 180.0f;
+    sprite_pos_y = y + 4.0f;
+    draw_sprite(renderer->atlas, SCORE_TEXT, (Vector2){sprite_pos_x, sprite_pos_y});
+
+    sprite_pos_x = 220.0f;
+    sprite_pos_y = y + ATLAS_RECTS[SCORE_TEXT].height + 10.0f;
+    DrawText(TextFormat("%d", state->score), sprite_pos_x, sprite_pos_y, 18, YELLOW);
 }
 
 static void draw_playing(const Renderer *renderer, const GameState *state)
@@ -38,8 +88,7 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
         static const SpriteID PLAYER_ANIM_SPRITES[PLAYER_ANIM_FRAME_COUNT] = {
             PLAYER_SPRITE_0,
             PLAYER_SPRITE_1,
-            PLAYER_SPRITE_2
-        };
+            PLAYER_SPRITE_2};
 
         Vector2 pos = (Vector2){(float)(int)state->player.pos.x,
                                 (float)(int)state->player.pos.y};
@@ -55,8 +104,9 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
         {
             continue;
         }
-        Color color = (b->owner == BULLET_PLAYER) ? RAYWHITE : RED;
-        DrawRectangle((int)b->pos.x, (int)b->pos.y, (int)b->w, (int)b->h, color);
+        SpriteID sprite = (b->owner == BULLET_PLAYER) ? PLAYER_BULLET_SPRITE : ENEMY_BULLET_SPRITE;
+        Vector2 pos = (Vector2){(float)(int)b->pos.x, (float)(int)b->pos.y};
+        draw_sprite(renderer->atlas, sprite, pos);
     }
 
     for (size_t i = 0; i < state->enemies.count; ++i)
@@ -79,9 +129,7 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
         DrawRectangle((int)p->pos.x, (int)p->pos.y, (int)p->w, (int)p->h, LIME);
     }
 
-    DrawText(TextFormat("SCORE: %d", state->score), 12, 10, 18, RAYWHITE);
     DrawText(TextFormat("WAVE: %d", state->wave), 260, 10, 18, RAYWHITE);
-    DrawText(TextFormat("LIVES: %d", state->player.lives), SCREEN_WIDTH - 110, 10, 18, RAYWHITE);
 
     if (state->paused)
     {
@@ -131,6 +179,7 @@ void renderer_draw(const Renderer *renderer, const GameState *state)
     case SCREEN_PLAYING:
         draw_play_background(renderer, state->scroll_y);
         draw_playing(renderer, state);
+        draw_player_hud(renderer, state);
         break;
 
     case SCREEN_GAME_OVER:
