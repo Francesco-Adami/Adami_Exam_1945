@@ -104,8 +104,53 @@ static void draw_player_hud(const Renderer *renderer, const GameState *state)
     DrawText(TextFormat("%d", state->score), sprite_pos_x, sprite_pos_y, 18, YELLOW);
 }
 
+static void draw_enemy(const Renderer *renderer, const Enemy *enemy)
+{
+    Vector2 pos = (Vector2){(float)(int)enemy->pos.x, (float)(int)enemy->pos.y};
+
+    switch (enemy->type)
+    {
+    case ENEMY_FIGHTER:
+        draw_sprite(renderer->atlas, SPRITE_PLANE_YELLOW_DOWN, pos);
+        break;
+
+    case ENEMY_ZIGZAG:
+        draw_sprite_tinted(renderer->atlas, SPRITE_PLANE_YELLOW_DOWN, pos, ORANGE);
+        break;
+
+    case ENEMY_BOMBER:
+        draw_sprite(renderer->atlas, SPRITE_BOMBER_BIG, pos);
+        break;
+
+    case ENEMY_BOSS:
+    default:
+        draw_sprite_tinted(renderer->atlas, SPRITE_BOMBER_BIG, pos, RED);
+        break;
+    }
+}
+
 static void draw_playing(const Renderer *renderer, const GameState *state)
 {
+    for (size_t i = 0; i < state->powerups.count; ++i)
+    {
+        const PowerUp *p = (const PowerUp *)aiv_vector_at((aiv_vector_t *)&state->powerups, i);
+        if (!p->active)
+        {
+            continue;
+        }
+        DrawRectangle((int)p->pos.x, (int)p->pos.y, (int)p->w, (int)p->h, LIME);
+    }
+
+    for (size_t i = 0; i < state->enemies.count; ++i)
+    {
+        const Enemy *e = (const Enemy *)aiv_vector_at((aiv_vector_t *)&state->enemies, i);
+        if (!e->active)
+        {
+            continue;
+        }
+        draw_enemy(renderer, e);
+    }
+
     if (state->player.active)
     {
         static const SpriteID PLAYER_ANIM_SPRITES[PLAYER_ANIM_FRAME_COUNT] = {
@@ -130,26 +175,6 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
         SpriteID sprite = (b->owner == BULLET_PLAYER) ? PLAYER_BULLET_SPRITE : ENEMY_BULLET_SPRITE;
         Vector2 pos = (Vector2){(float)(int)b->pos.x, (float)(int)b->pos.y};
         draw_sprite(renderer->atlas, sprite, pos);
-    }
-
-    for (size_t i = 0; i < state->enemies.count; ++i)
-    {
-        const Enemy *e = (const Enemy *)aiv_vector_at((aiv_vector_t *)&state->enemies, i);
-        if (!e->active)
-        {
-            continue;
-        }
-        DrawRectangle((int)e->pos.x, (int)e->pos.y, (int)e->w, (int)e->h, MAROON);
-    }
-
-    for (size_t i = 0; i < state->powerups.count; ++i)
-    {
-        const PowerUp *p = (const PowerUp *)aiv_vector_at((aiv_vector_t *)&state->powerups, i);
-        if (!p->active)
-        {
-            continue;
-        }
-        DrawRectangle((int)p->pos.x, (int)p->pos.y, (int)p->w, (int)p->h, LIME);
     }
 
     DrawText(TextFormat("WAVE: %d", state->wave), 260, 10, 18, RAYWHITE);

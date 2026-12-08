@@ -41,4 +41,30 @@
 #define ISLAND_SPAWN_MAX_INTERVAL   5.5f
 #define ISLAND_MIN_PADDING          24.0f
 
+#define ENEMY_FIGHTER_WIDTH         32.0f
+#define ENEMY_FIGHTER_HEIGHT        32.0f
+#define ENEMY_FIGHTER_SPEED         120.0f
+#define ENEMY_FIGHTER_HP            2
+#define ENEMY_FIGHTER_SCORE         100
+#define ENEMY_FIGHTER_FIRE_COOLDOWN 1.6f
+
+#define ENEMY_ZIGZAG_WIDTH          32.0f
+#define ENEMY_ZIGZAG_HEIGHT         32.0f
+#define ENEMY_ZIGZAG_SPEED_Y        95.0f
+#define ENEMY_ZIGZAG_SPEED_X        140.0f
+#define ENEMY_ZIGZAG_FREQ           3.0f
+#define ENEMY_ZIGZAG_HP             2
+#define ENEMY_ZIGZAG_SCORE          150
+#define ENEMY_ZIGZAG_FIRE_COOLDOWN  1.8f
+
+#define ENEMY_BOMBER_WIDTH          98.0f
+#define ENEMY_BOMBER_HEIGHT         98.0f
+#define ENEMY_BOMBER_SPEED          55.0f
+#define ENEMY_BOMBER_HP             8
+#define ENEMY_BOMBER_SCORE          400
+#define ENEMY_BOMBER_FIRE_COOLDOWN  2.2f
+
+#define ENEMY_SPAWN_MIN_INTERVAL    1.2f
+#define ENEMY_SPAWN_MAX_INTERVAL    2.4f
+
 #endif // GAME_CONFIG_H

@@ -21,6 +21,7 @@ typedef struct GameState
     float elapsed_time;
     float scroll_y;
     float island_spawn_timer;
+    float enemy_spawn_timer;
     unsigned int rng_state;
     bool paused;
     int main_menu_selected;

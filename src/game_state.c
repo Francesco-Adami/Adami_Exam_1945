@@ -4,6 +4,7 @@
 
 #include "background.h"
 #include "bullet.h"
+#include "enemy.h"
 #include "game_config.h"
 #include "game_utils.h"
 #include "player.h"
@@ -67,6 +68,7 @@ void game_state_set_seed(GameState *state, unsigned int seed)
 
     state->rng_state = (seed != 0u) ? seed : 0x1945u;
     background_reset(&state->islands, &state->island_spawn_timer, &state->scroll_y, &state->rng_state);
+    enemies_reset(&state->enemies, &state->enemy_spawn_timer, &state->rng_state);
 }
 
 void game_state_reset(GameState *state)
@@ -82,7 +84,7 @@ void game_state_reset(GameState *state)
     }
 
     pool_reset(&state->bullets);
-    pool_reset(&state->enemies);
+    enemies_reset(&state->enemies, &state->enemy_spawn_timer, &state->rng_state);
     pool_reset(&state->explosions);
     pool_reset(&state->powerups);
     background_reset(&state->islands, &state->island_spawn_timer, &state->scroll_y, &state->rng_state);
@@ -161,6 +163,13 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
 
         player_update(&state->player, input, dt);
         player_try_shoot(&state->player, input, &state->bullets);
+        enemies_update(&state->enemies,
+                       &state->bullets,
+                       &state->player,
+                       state->wave,
+                       &state->enemy_spawn_timer,
+                       &state->rng_state,
+                       dt);
         bullets_update(&state->bullets, dt);
         break;
 

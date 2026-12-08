@@ -5,6 +5,7 @@
 #include "aiv_vector.h"
 #include "background.h"
 #include "bullet.h"
+#include "enemy.h"
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
@@ -383,6 +384,74 @@ AIV_UNIT_TEST(test_islands_spawn_scroll_and_despawn)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_enemy_spawn_types_and_movement)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.enemy_spawn_timer = 100.0f;
+
+    Enemy *fighter = enemy_spawn(&state.enemies, ENEMY_FIGHTER, (Vector2){100.0f, 50.0f});
+    Enemy *zigzag = enemy_spawn(&state.enemies, ENEMY_ZIGZAG, (Vector2){250.0f, 50.0f});
+    Enemy *bomber = enemy_spawn(&state.enemies, ENEMY_BOMBER, (Vector2){400.0f, 50.0f});
+
+    AIV_UNIT_TRUE(fighter != NULL && zigzag != NULL && bomber != NULL);
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_HP, fighter->hp);
+    AIV_UNIT_INT_EQ(ENEMY_BOMBER_HP, bomber->hp);
+    AIV_UNIT_INT_EQ(3, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+
+    PlayerInput input = {0};
+    game_state_update(&state, &input, 0.25f);
+
+    // Fighter flies straight down
+    AIV_UNIT_TRUE(float_near(fighter->pos.x, 100.0f, 0.01f));
+    AIV_UNIT_TRUE(float_near(fighter->pos.y, 50.0f + ENEMY_FIGHTER_SPEED * 0.25f, 0.01f));
+
+    // Zigzag moves horizontally as well as downward
+    AIV_UNIT_TRUE(fabsf(zigzag->pos.x - 250.0f) > 1.0f);
+    AIV_UNIT_TRUE(float_near(zigzag->pos.y, 50.0f + ENEMY_ZIGZAG_SPEED_Y * 0.25f, 0.01f));
+
+    // Bomber flies straight down slower
+    AIV_UNIT_TRUE(float_near(bomber->pos.x, 400.0f, 0.01f));
+    AIV_UNIT_TRUE(float_near(bomber->pos.y, 50.0f + ENEMY_BOMBER_SPEED * 0.25f, 0.01f));
+
+    // Advance enough for all 3 to exit past playfield bottom
+    game_state_update(&state, &input, 10.0f);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_enemy_shooting_and_spawner)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.enemy_spawn_timer = 100.0f;
+
+    Enemy *bomber = enemy_spawn(&state.enemies, ENEMY_BOMBER, (Vector2){200.0f, 40.0f});
+    AIV_UNIT_TRUE(bomber != NULL);
+    bomber->fire_cooldown = 0.05f;
+
+    PlayerInput input = {0};
+    game_state_update(&state, &input, 0.1f);
+    // Bomber fires a 3-bullet spread
+    AIV_UNIT_INT_EQ(3, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+
+    // Verify timer-based random spawning
+    pool_reset(&state.enemies);
+    state.enemy_spawn_timer = 0.05f;
+    game_state_update(&state, &input, 0.1f);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+
+    const Enemy *spawned = (const Enemy *)aiv_vector_at(&state.enemies, 0);
+    AIV_UNIT_TRUE(spawned->active);
+    AIV_UNIT_TRUE(spawned->pos.y < 0.0f);
+    AIV_UNIT_TRUE(spawned->pos.x >= 0.0f && spawned->pos.x <= (float)SCREEN_WIDTH - spawned->w);
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
@@ -397,4 +466,6 @@ AIV_UNIT_RUNNER(
     test_player_shooting_and_cooldown,
     test_bullet_movement_and_despawn,
     test_pool_reuse_and_exhaustion,
-    test_islands_spawn_scroll_and_despawn);
+    test_islands_spawn_scroll_and_despawn,
+    test_enemy_spawn_types_and_movement,
+    test_enemy_shooting_and_spawner);
