@@ -20,6 +20,9 @@ typedef enum
     SCORE_TEXT,
     PLAYER_BULLET_SPRITE,
     ENEMY_BULLET_SPRITE,
+    ISLAND_0,
+    ISLAND_1,
+    ISLAND_2,
     SPRITE_COUNT,
 } SpriteID;
 

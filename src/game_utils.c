@@ -52,3 +52,47 @@ float clampf(float value, float min_val, float max_val)
     }
     return value;
 }
+
+unsigned int rng_next(unsigned int *state)
+{
+    if (!state)
+    {
+        return 0u;
+    }
+
+    if (*state == 0u)
+    {
+        *state = 0x1945u;
+    }
+
+    // Xorshift32: fast, portable, deterministic for unit tests
+    uint32_t x = (uint32_t)(*state);
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = (unsigned int)x;
+    return *state;
+}
+
+int rng_range_int(unsigned int *state, int min_val, int max_val)
+{
+    if (max_val <= min_val)
+    {
+        return min_val;
+    }
+
+    unsigned int span = (unsigned int)(max_val - min_val + 1);
+    return min_val + (int)(rng_next(state) % span);
+}
+
+float rng_range_float(unsigned int *state, float min_val, float max_val)
+{
+    if (max_val <= min_val)
+    {
+        return min_val;
+    }
+
+    // 24-bit precision in [0, 1]
+    float t = (float)(rng_next(state) & 0x00FFFFFFu) / (float)0x00FFFFFFu;
+    return min_val + t * (max_val - min_val);
+}

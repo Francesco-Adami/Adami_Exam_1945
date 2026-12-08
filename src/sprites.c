@@ -17,6 +17,9 @@ const Rectangle ATLAS_RECTS[SPRITE_COUNT] = {
     [SCORE_TEXT] = {574, 161, 60, 14},
     [PLAYER_BULLET_SPRITE] = {47, 175, 11, 21},
     [ENEMY_BULLET_SPRITE] = {279, 147, 10, 11},
+    [ISLAND_0] = {103, 499, 64, 64},
+    [ISLAND_1] = {168, 499, 64, 64},
+    [ISLAND_2] = {233, 499, 64, 64},
 };
 
 void draw_sprite(Texture2D atlas, SpriteID id, Vector2 pos)

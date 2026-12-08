@@ -3,10 +3,12 @@
 
 #include "aiv-unit.h"
 #include "aiv_vector.h"
+#include "background.h"
 #include "bullet.h"
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
+#include "pool.h"
 
 static bool float_near(float a, float b, float eps)
 {
@@ -73,12 +75,18 @@ AIV_UNIT_TEST(test_game_state_lifecycle_and_reset)
     AIV_UNIT_INT_EQ(SCREEN_MENU, (int)state.screen);
     AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
     AIV_UNIT_INT_EQ(PLAYER_START_LIVES, state.player.lives);
-    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
-    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.enemies));
+    AIV_UNIT_INT_EQ(BULLET_POOL_CAPACITY, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(ENEMY_POOL_CAPACITY, (int)aiv_vector_size(&state.enemies));
+    AIV_UNIT_INT_EQ(ISLAND_POOL_CAPACITY, (int)aiv_vector_size(&state.islands));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
 
-    Bullet bullet = {0};
-    bullet.active = true;
-    aiv_vector_add(&state.bullets, &bullet);
+    void *bullets_buffer = state.bullets.items;
+    void *enemies_buffer = state.enemies.items;
+
+    Bullet *bullet = POOL_ACQUIRE(&state.bullets, Bullet);
+    AIV_UNIT_TRUE(bullet != NULL);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
     state.score = 1500;
     state.wave = 3;
 
@@ -87,11 +95,14 @@ AIV_UNIT_TEST(test_game_state_lifecycle_and_reset)
     AIV_UNIT_INT_EQ(0, state.score);
     AIV_UNIT_INT_EQ(1500, state.high_score);
     AIV_UNIT_INT_EQ(1, state.wave);
-    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_TRUE(state.bullets.items == bullets_buffer);
+    AIV_UNIT_TRUE(state.enemies.items == enemies_buffer);
 
     game_state_destroy(&state);
     AIV_UNIT_TRUE(state.bullets.items == NULL);
     AIV_UNIT_TRUE(state.enemies.items == NULL);
+    AIV_UNIT_TRUE(state.islands.items == NULL);
 }
 
 AIV_UNIT_TEST(test_game_state_screen_transitions)
@@ -244,19 +255,20 @@ AIV_UNIT_TEST(test_player_shooting_and_cooldown)
     input.shoot = true;
 
     game_state_update(&state, &input, 0.016f);
-    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
 
     const Bullet *b = (const Bullet *)aiv_vector_at(&state.bullets, 0);
+    AIV_UNIT_TRUE(b->active);
     AIV_UNIT_INT_EQ(BULLET_PLAYER, (int)b->owner);
     AIV_UNIT_TRUE(b->vel.y < 0.0f);
 
     // Still in cooldown: no second bullet yet
     game_state_update(&state, &input, 0.05f);
-    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
 
     // Cooldown elapsed: spawns a second bullet
     game_state_update(&state, &input, PLAYER_FIRE_COOLDOWN);
-    AIV_UNIT_INT_EQ(2, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(2, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
 
     game_state_destroy(&state);
 }
@@ -270,7 +282,7 @@ AIV_UNIT_TEST(test_bullet_movement_and_despawn)
     PlayerInput input = {0};
     input.shoot = true;
     game_state_update(&state, &input, 0.016f);
-    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
 
     float y_before = ((const Bullet *)aiv_vector_at(&state.bullets, 0))->pos.y;
 
@@ -281,13 +293,92 @@ AIV_UNIT_TEST(test_bullet_movement_and_despawn)
 
     // Advance enough time to fly past top edge and despawn
     game_state_update(&state, &input, 2.0f);
-    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
 
     // Enemy bullet flying downward despawns past HUD top
-    bullet_spawn_enemy(&state.bullets, (Vector2){100.0f, (float)SCREEN_HEIGHT - HUD_HEIGHT - 10.0f}, (Vector2){0.0f, ENEMY_BULLET_SPEED});
-    AIV_UNIT_INT_EQ(1, (int)aiv_vector_size(&state.bullets));
+    Bullet *eb = bullet_spawn_enemy(&state.bullets,
+                                    (Vector2){100.0f, (float)SCREEN_HEIGHT - HUD_HEIGHT - 10.0f},
+                                    (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    AIV_UNIT_TRUE(eb != NULL);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
     game_state_update(&state, &input, 0.5f);
-    AIV_UNIT_INT_EQ(0, (int)aiv_vector_size(&state.bullets));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_pool_reuse_and_exhaustion)
+{
+    aiv_vector_t enemy_pool;
+    AIV_UNIT_TRUE(pool_init(&enemy_pool, sizeof(Enemy), 2));
+    void *initial_buffer = enemy_pool.items;
+
+    Enemy *e0 = POOL_ACQUIRE(&enemy_pool, Enemy);
+    Enemy *e1 = POOL_ACQUIRE(&enemy_pool, Enemy);
+    Enemy *e2 = POOL_ACQUIRE(&enemy_pool, Enemy);
+
+    AIV_UNIT_TRUE(e0 != NULL);
+    AIV_UNIT_TRUE(e1 != NULL);
+    AIV_UNIT_TRUE(e2 == NULL);
+    AIV_UNIT_INT_EQ(2, (int)POOL_COUNT_ACTIVE(&enemy_pool, Enemy));
+
+    e0->hp = 99;
+    POOL_RELEASE(e0, Enemy);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&enemy_pool, Enemy));
+
+    Enemy *reused = POOL_ACQUIRE(&enemy_pool, Enemy);
+    AIV_UNIT_TRUE(reused == e0);
+    AIV_UNIT_INT_EQ(0, reused->hp);
+    AIV_UNIT_TRUE(enemy_pool.items == initial_buffer);
+
+    pool_destroy(&enemy_pool);
+    AIV_UNIT_TRUE(enemy_pool.items == NULL);
+}
+
+AIV_UNIT_TEST(test_islands_spawn_scroll_and_despawn)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    size_t initial_active = POOL_COUNT_ACTIVE(&state.islands, Island);
+    AIV_UNIT_TRUE(initial_active >= 1 && initial_active <= ISLAND_POOL_CAPACITY);
+
+    const Island *first = NULL;
+    for (size_t i = 0; i < state.islands.count; ++i)
+    {
+        const Island *isl = (const Island *)aiv_vector_at(&state.islands, i);
+        if (isl->active)
+        {
+            AIV_UNIT_TRUE(isl->pos.x >= 0.0f && isl->pos.x <= (float)SCREEN_WIDTH - ISLAND_WIDTH);
+            AIV_UNIT_TRUE(isl->variant >= 0 && isl->variant < ISLAND_VARIANT_COUNT);
+            if (!first)
+            {
+                first = isl;
+            }
+        }
+    }
+    AIV_UNIT_TRUE(first != NULL);
+
+    float y_before = first->pos.y;
+    PlayerInput input = {0};
+    game_state_update(&state, &input, 0.5f);
+    AIV_UNIT_TRUE(float_near(first->pos.y, y_before + SCROLL_SPEED * 0.5f, 0.01f));
+
+    // Clear pool, force timer expiry, verify spawn above top edge and eventual despawn
+    pool_reset(&state.islands);
+    state.island_spawn_timer = 0.05f;
+    game_state_update(&state, &input, 0.1f);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.islands, Island));
+
+    const Island *spawned = (const Island *)aiv_vector_at(&state.islands, 0);
+    AIV_UNIT_TRUE(spawned->active);
+    AIV_UNIT_TRUE(float_near(spawned->pos.y, -ISLAND_HEIGHT, 0.01f));
+
+    // Scroll until spawned island exits past HUD top (distance = SCREEN_HEIGHT - HUD_HEIGHT + ISLAND_HEIGHT = 480)
+    state.island_spawn_timer = 100.0f;
+    game_state_update(&state, &input, 8.5f);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.islands, Island));
 
     game_state_destroy(&state);
 }
@@ -304,4 +395,6 @@ AIV_UNIT_RUNNER(
     test_player_movement_diagonal_normalized,
     test_player_movement_clamping,
     test_player_shooting_and_cooldown,
-    test_bullet_movement_and_despawn);
+    test_bullet_movement_and_despawn,
+    test_pool_reuse_and_exhaustion,
+    test_islands_spawn_scroll_and_despawn);

@@ -28,4 +28,17 @@
 #define SCROLL_SPEED                60.0f
 #define HUD_HEIGHT                  64.0f
 
+#define BULLET_POOL_CAPACITY        128
+#define ENEMY_POOL_CAPACITY         32
+#define EXPLOSION_POOL_CAPACITY     32
+#define POWERUP_POOL_CAPACITY       16
+#define ISLAND_POOL_CAPACITY        6
+
+#define ISLAND_WIDTH                64.0f
+#define ISLAND_HEIGHT               64.0f
+#define ISLAND_VARIANT_COUNT        3
+#define ISLAND_SPAWN_MIN_INTERVAL   2.5f
+#define ISLAND_SPAWN_MAX_INTERVAL   5.5f
+#define ISLAND_MIN_PADDING          24.0f
+
 #endif // GAME_CONFIG_H

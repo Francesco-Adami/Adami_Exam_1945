@@ -95,7 +95,10 @@ bool player_try_shoot(Player *player, const PlayerInput *input, aiv_vector_t *bu
         return false;
     }
 
-    bullet_spawn_player(bullets, player);
+    if (!bullet_spawn_player(bullets, player))
+    {
+        return false;
+    }
     player->fire_cooldown = PLAYER_FIRE_COOLDOWN;
     return true;
 }

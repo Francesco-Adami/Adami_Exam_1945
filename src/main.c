@@ -1,3 +1,5 @@
+#include <time.h>
+
 #include "raylib.h"
 #include "game_config.h"
 #include "game_state.h"
@@ -18,6 +20,7 @@ int main(void)
     Renderer renderer;
 
     game_state_init(&state);
+    game_state_set_seed(&state, (unsigned int)time(NULL));
     renderer_init(&renderer);
 
     while (!WindowShouldClose())

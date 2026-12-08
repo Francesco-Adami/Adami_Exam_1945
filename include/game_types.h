@@ -111,6 +111,15 @@ typedef struct PowerUp
     bool active;
 } PowerUp;
 
+typedef struct Island
+{
+    Vector2 pos;
+    float w;
+    float h;
+    int variant;
+    bool active;
+} Island;
+
 typedef enum
 {
     MENU_PLAY,

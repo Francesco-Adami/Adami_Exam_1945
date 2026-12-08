@@ -18,16 +18,39 @@ static void draw_main_menu(const Renderer *renderer, int main_menu_selected)
     draw_sprite(renderer->atlas, MAIN_MENU_CURSOR, (Vector2){buttons_x - ATLAS_RECTS[MAIN_MENU_CURSOR].width - 4.0f, buttons_y + cursor_selector});
 }
 
-static void draw_play_background(const Renderer *renderer, float scroll_y)
+static void draw_play_background(const Renderer *renderer, const GameState *state)
 {
-    int offset_y = (int)scroll_y % 32;
+    int offset_y = (int)state->scroll_y % 32;
 
     for (int i = 0; i < SCREEN_WIDTH; i += 32)
     {
-        for (int y = offset_y - 32; y < SCREEN_HEIGHT - 64; y += 32)
+        for (int y = offset_y - 32; y < SCREEN_HEIGHT - (int)HUD_HEIGHT; y += 32)
         {
-            draw_sprite(renderer->atlas, BACKGROUND_0, (Vector2){i, y});
+            draw_sprite(renderer->atlas, BACKGROUND_0, (Vector2){(float)i, (float)y});
         }
+    }
+
+    static const SpriteID ISLAND_SPRITES[ISLAND_VARIANT_COUNT] = {
+        ISLAND_0,
+        ISLAND_1,
+        ISLAND_2};
+
+    for (size_t i = 0; i < state->islands.count; ++i)
+    {
+        const Island *island = (const Island *)aiv_vector_at((aiv_vector_t *)&state->islands, i);
+        if (!island->active)
+        {
+            continue;
+        }
+
+        int variant = island->variant % ISLAND_VARIANT_COUNT;
+        if (variant < 0)
+        {
+            variant += ISLAND_VARIANT_COUNT;
+        }
+
+        Vector2 pos = (Vector2){(float)(int)island->pos.x, (float)(int)island->pos.y};
+        draw_sprite(renderer->atlas, ISLAND_SPRITES[variant], pos);
     }
 }
 
@@ -177,7 +200,7 @@ void renderer_draw(const Renderer *renderer, const GameState *state)
         break;
 
     case SCREEN_PLAYING:
-        draw_play_background(renderer, state->scroll_y);
+        draw_play_background(renderer, state);
         draw_playing(renderer, state);
         draw_player_hud(renderer, state);
         break;

@@ -2,10 +2,12 @@
 
 #include "game_state.h"
 
+#include "background.h"
 #include "bullet.h"
 #include "game_config.h"
 #include "game_utils.h"
 #include "player.h"
+#include "pool.h"
 
 #include <stdio.h>
 
@@ -44,14 +46,27 @@ void game_state_init(GameState *state)
 
     memset(state, 0, sizeof(*state));
 
-    aiv_vector_init(&state->bullets, sizeof(Bullet));
-    aiv_vector_init(&state->enemies, sizeof(Enemy));
-    aiv_vector_init(&state->explosions, sizeof(Explosion));
-    aiv_vector_init(&state->powerups, sizeof(PowerUp));
+    pool_init(&state->bullets, sizeof(Bullet), BULLET_POOL_CAPACITY);
+    pool_init(&state->enemies, sizeof(Enemy), ENEMY_POOL_CAPACITY);
+    pool_init(&state->explosions, sizeof(Explosion), EXPLOSION_POOL_CAPACITY);
+    pool_init(&state->powerups, sizeof(PowerUp), POWERUP_POOL_CAPACITY);
+    pool_init(&state->islands, sizeof(Island), ISLAND_POOL_CAPACITY);
 
+    state->rng_state = 0x1945u;
     state->high_score = 0;
     game_state_reset(state);
     state->screen = SCREEN_MENU;
+}
+
+void game_state_set_seed(GameState *state, unsigned int seed)
+{
+    if (!state)
+    {
+        return;
+    }
+
+    state->rng_state = (seed != 0u) ? seed : 0x1945u;
+    background_reset(&state->islands, &state->island_spawn_timer, &state->scroll_y, &state->rng_state);
 }
 
 void game_state_reset(GameState *state)
@@ -66,16 +81,16 @@ void game_state_reset(GameState *state)
         state->high_score = state->score;
     }
 
-    vec_clear(&state->bullets);
-    vec_clear(&state->enemies);
-    vec_clear(&state->explosions);
-    vec_clear(&state->powerups);
+    pool_reset(&state->bullets);
+    pool_reset(&state->enemies);
+    pool_reset(&state->explosions);
+    pool_reset(&state->powerups);
+    background_reset(&state->islands, &state->island_spawn_timer, &state->scroll_y, &state->rng_state);
 
     player_reset(&state->player);
     state->score = 0;
     state->wave = 1;
     state->elapsed_time = 0.0f;
-    state->scroll_y = 0.0f;
     state->paused = false;
 }
 
@@ -86,15 +101,11 @@ void game_state_destroy(GameState *state)
         return;
     }
 
-    aiv_vector_destroy(&state->bullets);
-    aiv_vector_destroy(&state->enemies);
-    aiv_vector_destroy(&state->explosions);
-    aiv_vector_destroy(&state->powerups);
-
-    state->bullets.capacity = 0;
-    state->enemies.capacity = 0;
-    state->explosions.capacity = 0;
-    state->powerups.capacity = 0;
+    pool_destroy(&state->bullets);
+    pool_destroy(&state->enemies);
+    pool_destroy(&state->explosions);
+    pool_destroy(&state->powerups);
+    pool_destroy(&state->islands);
 }
 
 void game_state_update(GameState *state, const PlayerInput *input, float dt)
@@ -142,11 +153,11 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
         }
 
         state->elapsed_time += dt;
-        state->scroll_y += SCROLL_SPEED * dt;
-        if (state->scroll_y >= (float)SCREEN_HEIGHT)
-        {
-            state->scroll_y -= (float)SCREEN_HEIGHT;
-        }
+        background_update(&state->islands,
+                          &state->island_spawn_timer,
+                          &state->scroll_y,
+                          &state->rng_state,
+                          dt);
 
         player_update(&state->player, input, dt);
         player_try_shoot(&state->player, input, &state->bullets);
