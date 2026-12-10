@@ -10,9 +10,14 @@
 
 static void draw_main_menu(const Renderer *renderer, int main_menu_selected)
 {
+    // splash image
+    float splash_image_x = SCREEN_WIDTH / 2.0f - ATLAS_RECTS[SPLASH_IMAGE].width / 2.0f;
+    float splash_image_y = 40.0f;
+    draw_sprite(renderer->atlas, SPLASH_IMAGE, (Vector2){splash_image_x, splash_image_y});
+
     // Centra il blocco delle voci di menu sullo schermo
     float buttons_x = SCREEN_WIDTH / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].width / 2.0f;
-    float buttons_y = SCREEN_HEIGHT / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].height / 2.0f;
+    float buttons_y = SCREEN_HEIGHT / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].height / 2.0f + splash_image_y;
 
     int cursor_selector = 18 * main_menu_selected; // 18 è il valore di pixel tra una scritta e l'altra nel menu
 

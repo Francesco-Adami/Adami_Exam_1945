@@ -30,7 +30,7 @@ static void set_window_icon_from_atlas(void)
 int main(void)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, GAME_TITLE);
-    set_window_icon_from_atlas();                        // Imposta l'icona finestra dall'atlas
+    set_window_icon_from_atlas(); // Imposta l'icona finestra dall'atlas
 
     SetTargetFPS(TARGET_FPS); // Blocca il frame rate a 60 FPS
 
@@ -45,7 +45,7 @@ int main(void)
     audio_init(&audio);
 
     // Ciclo principale di gioco
-    while (!WindowShouldClose())
+    while (!WindowShouldClose() && !state.should_quit)
     {
         float dt = GetFrameTime();        // Tempo trascorso dall'ultimo frame
         PlayerInput input = input_poll(); // Campiona l'input da tastiera

@@ -26,6 +26,7 @@ typedef struct GameState
     bool paused;
     int main_menu_selected;
     float menu_timer;
+    bool should_quit;
 } GameState;
 
 /// @brief Inizializza lo stato di gioco e alloca tutti i pool

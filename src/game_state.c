@@ -35,8 +35,7 @@ static void activate_menu_button(GameState *state)
         state->screen = SCREEN_WIP;
         break;
     case MENU_QUIT:
-        printf("STILL WIP 4"); // Voce uscita ancora da implementare
-        state->screen = SCREEN_WIP;
+        state->should_quit = true;
         break;
 
     default:

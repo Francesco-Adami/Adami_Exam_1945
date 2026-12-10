@@ -26,6 +26,7 @@ const Rectangle ATLAS_RECTS[SPRITE_COUNT] = {
     [EXPLOSION_3] = {169, 169, 32, 32},
     [EXPLOSION_4] = {202, 169, 32, 32},
     [EXPLOSION_5] = {235, 169, 32, 32},
+    [SPLASH_IMAGE] = {102, 576, 278, 141},
 };
 
 void draw_sprite(Texture2D atlas, SpriteID id, Vector2 pos)
