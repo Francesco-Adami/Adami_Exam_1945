@@ -3,12 +3,12 @@
 #include <string.h>
 
 // Percorsi degli asset audio
-#define AUDIO_MUSIC_MENU_PATH     "assets/audio/Strikers 1945 II (OST Arcade) - In the Name of Strikers (Main Title) [NwvvvveLdeg].mp3"
-#define AUDIO_MUSIC_STAGE_PATH    "assets/audio/Strikers 1945 II (OST Arcade) - Devil's Tower (Town Stage) [z_P79mub7gk].mp3"
-#define AUDIO_SFX_SHOOT_PATH      "assets/audio/player_shoot.ogg"
-#define AUDIO_SFX_EXPLOSION_PATH  "assets/audio/explosion.ogg"
-#define AUDIO_SFX_HURT_PATH       "assets/audio/player_hurt.ogg"
-#define AUDIO_SFX_UI_SELECT_PATH  "assets/audio/UI_Select.wav"
+#define AUDIO_MUSIC_MENU_PATH "assets/audio/Strikers 1945 II (OST Arcade) - In the Name of Strikers (Main Title) [NwvvvveLdeg].mp3"
+#define AUDIO_MUSIC_STAGE_PATH "assets/audio/Strikers 1945 II (OST Arcade) - Devil's Tower (Town Stage) [z_P79mub7gk].mp3"
+#define AUDIO_SFX_SHOOT_PATH "assets/audio/player_shoot.ogg"
+#define AUDIO_SFX_EXPLOSION_PATH "assets/audio/explosion.ogg"
+#define AUDIO_SFX_HURT_PATH "assets/audio/player_hurt.ogg"
+#define AUDIO_SFX_UI_SELECT_PATH "assets/audio/UI_Select.wav"
 #define AUDIO_SFX_UI_CONFIRM_PATH "assets/audio/UI_Confirm.wav"
 
 static void sound_pool_load(SoundPool *pool, const char *path, float volume)
@@ -25,7 +25,7 @@ static void sound_pool_load(SoundPool *pool, const char *path, float volume)
     pool->slots[0] = base;        // Salva il suono principale nello slot 0
     for (int i = 1; i < AUDIO_SFX_POLYPHONY; ++i)
     {
-        pool->slots[i] = LoadSoundAlias(base); // Crea alias per riproduzioni sovrapposte
+        pool->slots[i] = LoadSoundAlias(base);  // Crea alias per riproduzioni sovrapposte
         SetSoundVolume(pool->slots[i], volume); // Applica lo stesso volume all'alias
     }
 
@@ -117,6 +117,7 @@ static void audio_update_music(AudioSystem *audio, const GameState *state)
     switch (state->screen)
     {
     case SCREEN_MENU:
+    case SCREEN_WIP:
         // Ferma la musica di gioco se ancora attiva
         if (audio->music_stage_loaded && IsMusicStreamPlaying(audio->music_stage))
         {

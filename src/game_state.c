@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <string.h>
 
 #include "game_state.h"
@@ -23,15 +22,12 @@ static void activate_menu_button(GameState *state)
         state->screen = SCREEN_PLAYING;
         break;
     case MENU_OPTIONS:
-        printf("STILL WIP 1"); // Voce opzioni ancora da implementare
         state->screen = SCREEN_WIP;
         break;
     case MENU_CREDITS:
-        printf("STILL WIP 2"); // Voce crediti ancora da implementare
         state->screen = SCREEN_WIP;
         break;
     case MENU_SCORING:
-        printf("STILL WIP 3"); // Voce classifica ancora da implementare
         state->screen = SCREEN_WIP;
         break;
     case MENU_QUIT:
@@ -145,7 +141,6 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
                 state->main_menu_selected = (state->main_menu_selected + (int)input->move_y + MAIN_MENU_COUNT) % MAIN_MENU_COUNT;
                 state->audio_events |= AUDIO_EVENT_UI_SELECT; // Suono cambio selezione
 
-                printf("index: %d\n", state->main_menu_selected);
                 state->menu_timer = 0.5f; // Intervallo tra due spostamenti continui
             }
         }
