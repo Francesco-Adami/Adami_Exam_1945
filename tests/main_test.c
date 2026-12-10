@@ -5,7 +5,9 @@
 #include "aiv_vector.h"
 #include "background.h"
 #include "bullet.h"
+#include "collision.h"
 #include "enemy.h"
+#include "explosion.h"
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
@@ -452,6 +454,246 @@ AIV_UNIT_TEST(test_enemy_shooting_and_spawner)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_collision_player_bullet_vs_enemy)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    Enemy *e = enemy_spawn(&state.enemies, ENEMY_FIGHTER, (Vector2){200.0f, 100.0f});
+    AIV_UNIT_TRUE(e != NULL);
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_HP, e->hp);
+
+    // First hit: damages enemy, consumes bullet
+    bullet_spawn(&state.bullets,
+                 (Vector2){205.0f, 105.0f},
+                 (Vector2){0.0f, -PLAYER_BULLET_SPEED},
+                 PLAYER_BULLET_WIDTH,
+                 PLAYER_BULLET_HEIGHT,
+                 1,
+                 BULLET_PLAYER);
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_TRUE(e->active);
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_HP - 1, e->hp);
+    AIV_UNIT_INT_EQ(0, state.score);
+
+    // Second hit: kills enemy and awards score
+    bullet_spawn(&state.bullets,
+                 (Vector2){205.0f, 105.0f},
+                 (Vector2){0.0f, -PLAYER_BULLET_SPEED},
+                 PLAYER_BULLET_WIDTH,
+                 PLAYER_BULLET_HEIGHT,
+                 ENEMY_FIGHTER_HP,
+                 BULLET_PLAYER);
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_SCORE, state.score);
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_SCORE, state.high_score);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_collision_bullet_vs_bullet)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    bullet_spawn(&state.bullets,
+                 (Vector2){150.0f, 150.0f},
+                 (Vector2){0.0f, -PLAYER_BULLET_SPEED},
+                 PLAYER_BULLET_WIDTH,
+                 PLAYER_BULLET_HEIGHT,
+                 PLAYER_BULLET_DAMAGE,
+                 BULLET_PLAYER);
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){152.0f, 152.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+
+    AIV_UNIT_INT_EQ(2, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_collision_enemy_bullet_vs_player_and_life_loss)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.enemy_spawn_timer = 100.0f;
+
+    // Non-lethal bullet hit reduces HP
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_BULLET_DAMAGE, state.player.hp);
+    AIV_UNIT_INT_EQ(PLAYER_START_LIVES, state.player.lives);
+
+    // Lethal bullet hit deducts 1 life, restores HP, locks controls & invuln for 3s
+    state.player.hp = 1;
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(PLAYER_START_LIVES - 1, state.player.lives);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
+    AIV_UNIT_TRUE(float_near(state.player.control_lock_timer, PLAYER_RESPAWN_DURATION, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.player.invuln_timer, PLAYER_RESPAWN_DURATION, 0.01f));
+
+    // During 3s lock: cannot move, cannot shoot, immune to damage
+    float locked_x = state.player.pos.x;
+    PlayerInput input = {0};
+    input.move_x = 1.0f;
+    input.shoot = true;
+    game_state_update(&state, &input, 1.0f);
+
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, locked_x, 0.01f));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
+
+    // After remaining 2s elapse: controls restored
+    pool_reset(&state.bullets);
+    game_state_update(&state, &input, 2.0f);
+    game_state_update(&state, &input, 0.25f);
+    AIV_UNIT_TRUE(state.player.pos.x > locked_x);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+
+    // Losing last life triggers SCREEN_GAME_OVER
+    state.player.lives = 1;
+    state.player.hp = 1;
+    state.player.invuln_timer = 0.0f;
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(0, state.player.lives);
+    AIV_UNIT_TRUE(!state.player.active);
+    AIV_UNIT_INT_EQ(SCREEN_GAME_OVER, (int)state.screen);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_collision_enemy_vs_player)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    Enemy *e = enemy_spawn(&state.enemies, ENEMY_FIGHTER, state.player.pos);
+    AIV_UNIT_TRUE(e != NULL);
+
+    collisions_update(&state);
+
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_COLLISION_DAMAGE, state.player.hp);
+    AIV_UNIT_INT_EQ(ENEMY_FIGHTER_SCORE, state.score);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_explosion_animation_and_release)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.enemy_spawn_timer = 100.0f;
+
+    Explosion *exp = explosion_spawn(&state.explosions, (Vector2){100.0f, 120.0f});
+    AIV_UNIT_TRUE(exp != NULL);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+    AIV_UNIT_TRUE(float_near(exp->pos.x, 100.0f - EXPLOSION_WIDTH * 0.5f, 0.01f));
+    AIV_UNIT_TRUE(float_near(exp->pos.y, 120.0f - EXPLOSION_HEIGHT * 0.5f, 0.01f));
+    AIV_UNIT_INT_EQ(0, exp->frame);
+
+    PlayerInput input = {0};
+    game_state_update(&state, &input, EXPLOSION_FRAME_DURATION);
+    AIV_UNIT_INT_EQ(1, exp->frame);
+
+    game_state_update(&state, &input, EXPLOSION_FRAME_DURATION * 4.0f);
+    AIV_UNIT_INT_EQ(5, exp->frame);
+
+    // Paused freezes animation
+    state.paused = true;
+    game_state_update(&state, &input, EXPLOSION_FRAME_DURATION * 2.0f);
+    AIV_UNIT_TRUE(exp->active);
+    AIV_UNIT_INT_EQ(5, exp->frame);
+
+    // Unpaused completes and releases back to pool
+    state.paused = false;
+    game_state_update(&state, &input, EXPLOSION_FRAME_DURATION);
+    AIV_UNIT_TRUE(!exp->active);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_collisions_spawn_explosions)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    // 1. Enemy killed by player bullet spawns 1 explosion centered on enemy
+    Enemy *e = enemy_spawn(&state.enemies, ENEMY_FIGHTER, (Vector2){200.0f, 100.0f});
+    AIV_UNIT_TRUE(e != NULL);
+    bullet_spawn(&state.bullets,
+                 (Vector2){205.0f, 105.0f},
+                 (Vector2){0.0f, -PLAYER_BULLET_SPEED},
+                 PLAYER_BULLET_WIDTH,
+                 PLAYER_BULLET_HEIGHT,
+                 ENEMY_FIGHTER_HP,
+                 BULLET_PLAYER);
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+
+    // 2. Bullet vs bullet spawns explosion
+    pool_reset(&state.explosions);
+    bullet_spawn(&state.bullets,
+                 (Vector2){150.0f, 150.0f},
+                 (Vector2){0.0f, -PLAYER_BULLET_SPEED},
+                 PLAYER_BULLET_WIDTH,
+                 PLAYER_BULLET_HEIGHT,
+                 1,
+                 BULLET_PLAYER);
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){152.0f, 152.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+
+    // 3. Player losing a life spawns explosion at pre-respawn position
+    pool_reset(&state.explosions);
+    state.player.pos = (Vector2){50.0f, 80.0f};
+    state.player.hp = 1;
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){60.0f, 90.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(1, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+
+    const Explosion *p_exp = (const Explosion *)aiv_vector_at(&state.explosions, 0);
+    AIV_UNIT_TRUE(float_near(p_exp->pos.x, (50.0f + PLAYER_WIDTH * 0.5f) - EXPLOSION_WIDTH * 0.5f, 0.01f));
+    AIV_UNIT_TRUE(float_near(p_exp->pos.y, (80.0f + PLAYER_HEIGHT * 0.5f) - EXPLOSION_HEIGHT * 0.5f, 0.01f));
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
@@ -468,4 +710,10 @@ AIV_UNIT_RUNNER(
     test_pool_reuse_and_exhaustion,
     test_islands_spawn_scroll_and_despawn,
     test_enemy_spawn_types_and_movement,
-    test_enemy_shooting_and_spawner);
+    test_enemy_shooting_and_spawner,
+    test_collision_player_bullet_vs_enemy,
+    test_collision_bullet_vs_bullet,
+    test_collision_enemy_bullet_vs_player_and_life_loss,
+    test_collision_enemy_vs_player,
+    test_explosion_animation_and_release,
+    test_collisions_spawn_explosions);

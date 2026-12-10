@@ -4,7 +4,9 @@
 
 #include "background.h"
 #include "bullet.h"
+#include "collision.h"
 #include "enemy.h"
+#include "explosion.h"
 #include "game_config.h"
 #include "game_utils.h"
 #include "player.h"
@@ -171,6 +173,8 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
                        &state->rng_state,
                        dt);
         bullets_update(&state->bullets, dt);
+        explosions_update(&state->explosions, dt);
+        collisions_update(state);
         break;
 
     case SCREEN_GAME_OVER:

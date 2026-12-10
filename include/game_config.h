@@ -14,6 +14,10 @@
 #define PLAYER_ANIM_FRAME_COUNT     3
 #define PLAYER_ANIM_FRAME_DURATION  0.08f
 #define PLAYER_FIRE_COOLDOWN        0.18f
+#define PLAYER_RESPAWN_DURATION     3.0f
+#define PLAYER_BLINK_INTERVAL       0.12f
+#define PLAYER_COLLISION_DAMAGE     4
+#define ENEMY_COLLISION_DAMAGE      6
 
 #define PLAYER_BULLET_WIDTH         11.0f
 #define PLAYER_BULLET_HEIGHT        21.0f
@@ -66,5 +70,10 @@
 
 #define ENEMY_SPAWN_MIN_INTERVAL    1.2f
 #define ENEMY_SPAWN_MAX_INTERVAL    2.4f
+
+#define EXPLOSION_WIDTH             32.0f
+#define EXPLOSION_HEIGHT            32.0f
+#define EXPLOSION_FRAME_COUNT       6
+#define EXPLOSION_FRAME_DURATION    0.06f
 
 #endif // GAME_CONFIG_H

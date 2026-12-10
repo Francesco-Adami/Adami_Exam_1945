@@ -40,6 +40,7 @@ typedef struct Player
     int lives;
     float fire_cooldown;
     float invuln_timer;
+    float control_lock_timer;
     int weapon_level;
     int anim_frame;
     float anim_timer;

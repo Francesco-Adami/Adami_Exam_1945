@@ -6,6 +6,12 @@
 #include "game_config.h"
 #include "game_utils.h"
 
+static void player_set_spawn_position(Player *player)
+{
+    player->pos.x = (SCREEN_WIDTH - player->w) * 0.5f;
+    player->pos.y = SCREEN_HEIGHT - HUD_HEIGHT - player->h - 32.0f;
+}
+
 void player_reset(Player *player)
 {
     if (!player)
@@ -15,14 +21,14 @@ void player_reset(Player *player)
 
     player->w = PLAYER_WIDTH;
     player->h = PLAYER_HEIGHT;
-    player->pos.x = (SCREEN_WIDTH - player->w) * 0.5f;
-    player->pos.y = SCREEN_HEIGHT - HUD_HEIGHT - player->h - 32.0f;
+    player_set_spawn_position(player);
     player->speed = PLAYER_SPEED;
     player->max_hp = PLAYER_MAX_HP;
     player->hp = PLAYER_MAX_HP;
     player->lives = PLAYER_START_LIVES;
     player->fire_cooldown = 0.0f;
     player->invuln_timer = 0.0f;
+    player->control_lock_timer = 0.0f;
     player->weapon_level = 1;
     player->anim_frame = 0;
     player->anim_timer = 0.0f;
@@ -36,7 +42,15 @@ void player_update(Player *player, const PlayerInput *input, float dt)
         return;
     }
 
-    if (input)
+    if (player->control_lock_timer > 0.0f)
+    {
+        player->control_lock_timer -= dt;
+        if (player->control_lock_timer < 0.0f)
+        {
+            player->control_lock_timer = 0.0f;
+        }
+    }
+    else if (input)
     {
         float dx = input->move_x;
         float dy = input->move_y;
@@ -90,6 +104,11 @@ bool player_try_shoot(Player *player, const PlayerInput *input, aiv_vector_t *bu
         return false;
     }
 
+    if (player->control_lock_timer > 0.0f)
+    {
+        return false;
+    }
+
     if (!input->shoot || player->fire_cooldown > 0.0f)
     {
         return false;
@@ -100,5 +119,45 @@ bool player_try_shoot(Player *player, const PlayerInput *input, aiv_vector_t *bu
         return false;
     }
     player->fire_cooldown = PLAYER_FIRE_COOLDOWN;
+    return true;
+}
+
+bool player_take_damage(Player *player, int damage, bool *lost_life)
+{
+    if (lost_life)
+    {
+        *lost_life = false;
+    }
+
+    if (!player || !player->active || damage <= 0 || player->invuln_timer > 0.0f)
+    {
+        return false;
+    }
+
+    player->hp -= damage;
+    if (player->hp <= 0)
+    {
+        player->lives--;
+        if (lost_life)
+        {
+            *lost_life = true;
+        }
+
+        if (player->lives <= 0)
+        {
+            player->lives = 0;
+            player->hp = 0;
+            player->active = false;
+        }
+        else
+        {
+            player->hp = player->max_hp;
+            player_set_spawn_position(player);
+            player->fire_cooldown = 0.0f;
+            player->invuln_timer = PLAYER_RESPAWN_DURATION;
+            player->control_lock_timer = PLAYER_RESPAWN_DURATION;
+        }
+    }
+
     return true;
 }

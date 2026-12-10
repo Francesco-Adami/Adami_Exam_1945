@@ -3,7 +3,7 @@
 
 const Rectangle ATLAS_RECTS[SPRITE_COUNT] = {
     [SPRITE_PLANE_YELLOW_DOWN] = {4, 4, 32, 32},
-    [SPRITE_BOMBER_BIG] = {302, 4, 98, 98},
+    [SPRITE_BOMBER_BIG] = {301, 4, 98, 98},
     [BACKGROUND_0] = {268, 367, 32, 32},
     [MAIN_MENU_BUTTONS] = {578, 384, 98, 98},
     [MAIN_MENU_CURSOR] = {568, 383, 8, 24},
@@ -20,6 +20,12 @@ const Rectangle ATLAS_RECTS[SPRITE_COUNT] = {
     [ISLAND_0] = {103, 499, 64, 64},
     [ISLAND_1] = {168, 499, 64, 64},
     [ISLAND_2] = {233, 499, 64, 64},
+    [EXPLOSION_0] = {70, 169, 32, 32},
+    [EXPLOSION_1] = {103, 169, 32, 32},
+    [EXPLOSION_2] = {136, 169, 32, 32},
+    [EXPLOSION_3] = {169, 169, 32, 32},
+    [EXPLOSION_4] = {202, 169, 32, 32},
+    [EXPLOSION_5] = {235, 169, 32, 32},
 };
 
 void draw_sprite(Texture2D atlas, SpriteID id, Vector2 pos)

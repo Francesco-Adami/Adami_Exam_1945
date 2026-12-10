@@ -5,15 +5,32 @@
 #include "game_state.h"
 #include "input.h"
 #include "renderer.h"
+#include "sprites.h"
+
+static void set_window_icon_from_atlas(void)
+{
+    Image atlas_img = LoadImage("assets/1945_atlas.png");
+    if (!IsImageValid(atlas_img))
+    {
+        return;
+    }
+
+    Image icon = ImageFromImage(atlas_img, ATLAS_RECTS[PLAYER_SPRITE_0]);
+    if (IsImageValid(icon))
+    {
+        ImageFormat(&icon, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        SetWindowIcon(icon);
+        UnloadImage(icon);
+    }
+
+    UnloadImage(atlas_img);
+}
 
 int main(void)
 {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, GAME_TITLE);
-    // TODO
-    // SetWindowIcon(icon);
-    // UnloadImage(icon);
+    set_window_icon_from_atlas();
 
-    
     SetTargetFPS(TARGET_FPS);
 
     GameState state;

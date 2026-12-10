@@ -153,16 +153,26 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
 
     if (state->player.active)
     {
-        static const SpriteID PLAYER_ANIM_SPRITES[PLAYER_ANIM_FRAME_COUNT] = {
-            PLAYER_SPRITE_0,
-            PLAYER_SPRITE_1,
-            PLAYER_SPRITE_2};
+        bool visible = true;
+        if (state->player.invuln_timer > 0.0f)
+        {
+            int blink_phase = (int)(state->player.invuln_timer / PLAYER_BLINK_INTERVAL);
+            visible = (blink_phase % 2) == 0;
+        }
 
-        Vector2 pos = (Vector2){(float)(int)state->player.pos.x,
-                                (float)(int)state->player.pos.y};
-        int frame = state->player.anim_frame % PLAYER_ANIM_FRAME_COUNT;
+        if (visible)
+        {
+            static const SpriteID PLAYER_ANIM_SPRITES[PLAYER_ANIM_FRAME_COUNT] = {
+                PLAYER_SPRITE_0,
+                PLAYER_SPRITE_1,
+                PLAYER_SPRITE_2};
 
-        draw_sprite(renderer->atlas, PLAYER_ANIM_SPRITES[frame], pos);
+            Vector2 pos = (Vector2){(float)(int)state->player.pos.x,
+                                    (float)(int)state->player.pos.y};
+            int frame = state->player.anim_frame % PLAYER_ANIM_FRAME_COUNT;
+
+            draw_sprite(renderer->atlas, PLAYER_ANIM_SPRITES[frame], pos);
+        }
     }
 
     for (size_t i = 0; i < state->bullets.count; ++i)
@@ -177,7 +187,35 @@ static void draw_playing(const Renderer *renderer, const GameState *state)
         draw_sprite(renderer->atlas, sprite, pos);
     }
 
-    DrawText(TextFormat("WAVE: %d", state->wave), 260, 10, 18, RAYWHITE);
+    static const SpriteID EXPLOSION_SPRITES[EXPLOSION_FRAME_COUNT] = {
+        EXPLOSION_0,
+        EXPLOSION_1,
+        EXPLOSION_2,
+        EXPLOSION_3,
+        EXPLOSION_4,
+        EXPLOSION_5};
+
+    for (size_t i = 0; i < state->explosions.count; ++i)
+    {
+        const Explosion *exp = (const Explosion *)aiv_vector_at((aiv_vector_t *)&state->explosions, i);
+        if (!exp->active)
+        {
+            continue;
+        }
+
+        int frame = exp->frame;
+        if (frame < 0)
+        {
+            frame = 0;
+        }
+        else if (frame >= EXPLOSION_FRAME_COUNT)
+        {
+            frame = EXPLOSION_FRAME_COUNT - 1;
+        }
+
+        Vector2 pos = (Vector2){(float)(int)exp->pos.x, (float)(int)exp->pos.y};
+        draw_sprite(renderer->atlas, EXPLOSION_SPRITES[frame], pos);
+    }
 
     if (state->paused)
     {

@@ -23,6 +23,12 @@ typedef enum
     ISLAND_0,
     ISLAND_1,
     ISLAND_2,
+    EXPLOSION_0,
+    EXPLOSION_1,
+    EXPLOSION_2,
+    EXPLOSION_3,
+    EXPLOSION_4,
+    EXPLOSION_5,
     SPRITE_COUNT,
 } SpriteID;
 
