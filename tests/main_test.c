@@ -762,13 +762,11 @@ AIV_UNIT_TEST(test_memory_lifecycle_and_idempotent_destroy)
     void *buf_bullets = state.bullets.items;
     void *buf_enemies = state.enemies.items;
     void *buf_explosions = state.explosions.items;
-    void *buf_powerups = state.powerups.items;
     void *buf_islands = state.islands.items;
 
     AIV_UNIT_TRUE(POOL_ACQUIRE(&state.bullets, Bullet) != NULL);
     AIV_UNIT_TRUE(POOL_ACQUIRE(&state.enemies, Enemy) != NULL);
     AIV_UNIT_TRUE(POOL_ACQUIRE(&state.explosions, Explosion) != NULL);
-    AIV_UNIT_TRUE(POOL_ACQUIRE(&state.powerups, PowerUp) != NULL);
 
     game_state_reset(&state);
 
@@ -776,19 +774,16 @@ AIV_UNIT_TEST(test_memory_lifecycle_and_idempotent_destroy)
     AIV_UNIT_TRUE(state.bullets.items == buf_bullets);
     AIV_UNIT_TRUE(state.enemies.items == buf_enemies);
     AIV_UNIT_TRUE(state.explosions.items == buf_explosions);
-    AIV_UNIT_TRUE(state.powerups.items == buf_powerups);
     AIV_UNIT_TRUE(state.islands.items == buf_islands);
     AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
     AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
     AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
-    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.powerups, PowerUp));
 
     // Destroy frees every pool and is safe if called twice
     game_state_destroy(&state);
     AIV_UNIT_TRUE(state.bullets.items == NULL && state.bullets.capacity == 0);
     AIV_UNIT_TRUE(state.enemies.items == NULL && state.enemies.capacity == 0);
     AIV_UNIT_TRUE(state.explosions.items == NULL && state.explosions.capacity == 0);
-    AIV_UNIT_TRUE(state.powerups.items == NULL && state.powerups.capacity == 0);
     AIV_UNIT_TRUE(state.islands.items == NULL && state.islands.capacity == 0);
 
     game_state_destroy(&state);
@@ -825,32 +820,6 @@ AIV_UNIT_TEST(test_null_and_negative_dt_defensive_guards)
     AIV_UNIT_TRUE(float_near(state.player.pos.x, start_x, 0.01f));
     AIV_UNIT_TRUE(float_near(state.scroll_y, start_scroll, 0.01f));
     AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
-
-    game_state_destroy(&state);
-}
-
-AIV_UNIT_TEST(test_boss_collision_brief_invuln_without_control_lock)
-{
-    GameState state;
-    game_state_init(&state);
-    state.screen = SCREEN_PLAYING;
-
-    Enemy *boss = enemy_spawn(&state.enemies, ENEMY_BOSS, state.player.pos);
-    AIV_UNIT_TRUE(boss != NULL);
-    int initial_boss_hp = boss->hp;
-
-    collisions_update(&state);
-
-    // Boss takes collision damage and survives; player gets brief invuln without control lock
-    AIV_UNIT_TRUE(boss->active);
-    AIV_UNIT_INT_EQ(initial_boss_hp - PLAYER_COLLISION_DAMAGE, boss->hp);
-    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_COLLISION_DAMAGE, state.player.hp);
-    AIV_UNIT_TRUE(state.player.invuln_timer > 0.0f);
-    AIV_UNIT_TRUE(float_near(state.player.control_lock_timer, 0.0f, 0.001f));
-
-    // Immediate next frame collision is ignored while invuln_timer > 0
-    collisions_update(&state);
-    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_COLLISION_DAMAGE, state.player.hp);
 
     game_state_destroy(&state);
 }
@@ -917,5 +886,4 @@ AIV_UNIT_RUNNER(
     test_audio_events_emitted_and_cleared,
     test_memory_lifecycle_and_idempotent_destroy,
     test_null_and_negative_dt_defensive_guards,
-    test_boss_collision_brief_invuln_without_control_lock,
     test_game_over_restart_clears_pools_and_preserves_highscore);

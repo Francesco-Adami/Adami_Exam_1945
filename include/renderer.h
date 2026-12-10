@@ -11,17 +11,17 @@ typedef struct Renderer
     Texture2D atlas;
 } Renderer;
 
-/// @brief 
-/// @param renderer 
+/// @brief Inizializza il renderer e carica la texture atlas
+/// @param renderer Puntatore al renderer
 void renderer_init(Renderer *renderer);
 
-/// @brief 
-/// @param renderer 
+/// @brief Scarica la texture atlas e azzera il renderer
+/// @param renderer Puntatore al renderer
 void renderer_destroy(Renderer *renderer);
 
-/// @brief 
-/// @param renderer 
-/// @param state 
+/// @brief Disegna la schermata corrente in base allo stato di gioco
+/// @param renderer Puntatore al renderer
+/// @param state Stato corrente del gioco
 void renderer_draw(const Renderer *renderer, const GameState *state);
 
 #endif // RENDERER_H

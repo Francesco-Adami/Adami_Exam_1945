@@ -6,7 +6,7 @@
 #include "raylib.h"
 #include "game_state.h"
 
-#define AUDIO_SFX_POLYPHONY 4
+#define AUDIO_SFX_POLYPHONY 4 // Numero massimo di riproduzioni sovrapposte
 
 typedef struct SoundPool
 {
@@ -30,8 +30,17 @@ typedef struct AudioSystem
     SoundPool sfx_ui_confirm;
 } AudioSystem;
 
+/// @brief Inizializza il dispositivo audio e carica gli asset
+/// @param audio Puntatore al sistema audio
 void audio_init(AudioSystem *audio);
+
+/// @brief Aggiorna gli stream musicali e riproduce gli eventi FX
+/// @param audio Puntatore al sistema audio
+/// @param state Stato corrente del gioco
 void audio_update(AudioSystem *audio, const GameState *state);
+
+/// @brief Scarica tutti gli asset audio e chiude il dispositivo
+/// @param audio Puntatore al sistema audio
 void audio_destroy(AudioSystem *audio);
 
 #endif // AUDIO_H

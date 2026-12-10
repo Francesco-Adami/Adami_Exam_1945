@@ -8,6 +8,7 @@
 
 static bool island_overlaps_existing(const aiv_vector_t *islands, Rect candidate)
 {
+    // Espande il rettangolo per garantire margine minimo tra isole
     Rect padded = {
         candidate.x - ISLAND_MIN_PADDING,
         candidate.y - ISLAND_MIN_PADDING,
@@ -41,10 +42,11 @@ Island *background_spawn_island(aiv_vector_t *islands,
         return NULL;
     }
 
-    float max_x = (float)SCREEN_WIDTH - ISLAND_WIDTH;
+    float max_x = (float)SCREEN_WIDTH - ISLAND_WIDTH; // Limite destro per restare in schermo
     float chosen_x = 0.0f;
     bool placed = false;
 
+    // Tenta fino a 8 posizioni casuali senza sovrapposizioni
     for (int attempt = 0; attempt < 8; ++attempt)
     {
         float x = rng_range_float(rng_state, 0.0f, max_x);
@@ -62,7 +64,7 @@ Island *background_spawn_island(aiv_vector_t *islands,
         return NULL;
     }
 
-    Island *island = POOL_ACQUIRE(islands, Island);
+    Island *island = POOL_ACQUIRE(islands, Island); // Acquisisce uno slot libero dal pool
     if (!island)
     {
         return NULL;
@@ -72,7 +74,7 @@ Island *background_spawn_island(aiv_vector_t *islands,
     island->pos.y = spawn_y;
     island->w = ISLAND_WIDTH;
     island->h = ISLAND_HEIGHT;
-    island->variant = rng_range_int(rng_state, 0, ISLAND_VARIANT_COUNT - 1);
+    island->variant = rng_range_int(rng_state, 0, ISLAND_VARIANT_COUNT - 1); // Sceglie una variante grafica casuale
     return island;
 }
 
@@ -83,14 +85,15 @@ void background_reset(aiv_vector_t *islands,
 {
     if (scroll_y)
     {
-        *scroll_y = 0.0f;
+        *scroll_y = 0.0f; // Azzera l'offset di scorrimento del mare
     }
 
     if (islands)
     {
-        pool_reset(islands);
+        pool_reset(islands); // Disattiva tutte le isole esistenti
     }
 
+    // Popola lo schermo con due isole iniziali distanziate
     if (islands && rng_state)
     {
         float playfield_h = (float)SCREEN_HEIGHT - HUD_HEIGHT;
@@ -101,6 +104,7 @@ void background_reset(aiv_vector_t *islands,
         background_spawn_island(islands, rng_state, second_y);
     }
 
+    // Imposta il timer casuale per la prossima isola
     if (spawn_timer && rng_state)
     {
         *spawn_timer = rng_range_float(rng_state, ISLAND_SPAWN_MIN_INTERVAL, ISLAND_SPAWN_MAX_INTERVAL);
@@ -118,6 +122,7 @@ void background_update(aiv_vector_t *islands,
         return;
     }
 
+    // Avanza lo scorrimento verticale continuo del mare
     if (scroll_y)
     {
         *scroll_y += SCROLL_SPEED * dt;
@@ -132,8 +137,9 @@ void background_update(aiv_vector_t *islands,
         return;
     }
 
-    float playfield_bottom = (float)SCREEN_HEIGHT - HUD_HEIGHT;
+    float playfield_bottom = (float)SCREEN_HEIGHT - HUD_HEIGHT; // Limite inferiore sopra l'HUD
 
+    // Muove ogni isola attiva e rilascia quelle uscite sotto
     for (size_t i = 0; i < islands->count; ++i)
     {
         Island *island = (Island *)aiv_vector_at(islands, i);
@@ -145,10 +151,11 @@ void background_update(aiv_vector_t *islands,
         island->pos.y += SCROLL_SPEED * dt;
         if (island->pos.y >= playfield_bottom)
         {
-            POOL_RELEASE(island, Island);
+            POOL_RELEASE(island, Island); // Rilascia lo slot una volta coperta dall'HUD
         }
     }
 
+    // Decrementa il timer e genera una nuova isola sopra lo schermo
     if (spawn_timer && rng_state)
     {
         *spawn_timer -= dt;

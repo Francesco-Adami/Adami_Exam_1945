@@ -10,7 +10,7 @@ void vec_clear(aiv_vector_t *vec)
         return;
     }
 
-    vec->count = 0;
+    vec->count = 0; // Azzera logicamente il numero di elementi
 }
 
 void vec_remove_swap(aiv_vector_t *vec, size_t index)
@@ -23,6 +23,7 @@ void vec_remove_swap(aiv_vector_t *vec, size_t index)
     size_t last_index = vec->count - 1;
     if (index != last_index)
     {
+        // Sovrascrive l'elemento rimosso copiando l'ultimo in coda
         uint8_t *base = (uint8_t *)vec->items;
         memcpy(base + index * vec->item_size,
                base + last_index * vec->item_size,
@@ -34,6 +35,7 @@ void vec_remove_swap(aiv_vector_t *vec, size_t index)
 
 bool rect_overlaps(Rect a, Rect b)
 {
+    // Controllo intersezione AABB sui quattro lati
     return a.x < (b.x + b.w) &&
            (a.x + a.w) > b.x &&
            a.y < (b.y + b.h) &&
@@ -62,10 +64,10 @@ unsigned int rng_next(unsigned int *state)
 
     if (*state == 0u)
     {
-        *state = 0x1945u;
+        *state = 0x1945u; // Impedisce lo stato bloccante zero di Xorshift
     }
 
-    // Xorshift32: fast, portable, deterministic for unit tests
+    // Xorshift32: veloce, portabile e deterministico per i test
     uint32_t x = (uint32_t)(*state);
     x ^= x << 13;
     x ^= x >> 17;
@@ -81,7 +83,7 @@ int rng_range_int(unsigned int *state, int min_val, int max_val)
         return min_val;
     }
 
-    unsigned int span = (unsigned int)(max_val - min_val + 1);
+    unsigned int span = (unsigned int)(max_val - min_val + 1); // Ampiezza inclusiva
     return min_val + (int)(rng_next(state) % span);
 }
 
@@ -92,7 +94,7 @@ float rng_range_float(unsigned int *state, float min_val, float max_val)
         return min_val;
     }
 
-    // 24-bit precision in [0, 1]
+    // Normalizza 24 bit casuali nell'intervallo [0, 1]
     float t = (float)(rng_next(state) & 0x00FFFFFFu) / (float)0x00FFFFFFu;
     return min_val + t * (max_val - min_val);
 }

@@ -7,8 +7,9 @@
 
 static bool bullet_is_offscreen(const Bullet *bullet)
 {
-    float playfield_bottom = (float)SCREEN_HEIGHT - HUD_HEIGHT;
+    float playfield_bottom = (float)SCREEN_HEIGHT - HUD_HEIGHT; // Bordo inferiore dell'area giocabile
 
+    // True se il proiettile supera uno dei quattro bordi
     return (bullet->pos.y + bullet->h < 0.0f) ||
            (bullet->pos.y > playfield_bottom) ||
            (bullet->pos.x + bullet->w < 0.0f) ||
@@ -28,7 +29,7 @@ Bullet *bullet_spawn(aiv_vector_t *bullets,
         return NULL;
     }
 
-    Bullet *b = POOL_ACQUIRE(bullets, Bullet);
+    Bullet *b = POOL_ACQUIRE(bullets, Bullet); // Acquisisce uno slot inattivo dal pool
     if (!b)
     {
         return NULL;
@@ -50,9 +51,10 @@ Bullet *bullet_spawn_player(aiv_vector_t *bullets, const Player *player)
         return NULL;
     }
 
+    // Calcola il punto di spawn centrato sul muso dell'aereo
     float center_x = player->pos.x + (player->w - PLAYER_BULLET_WIDTH) * 0.5f;
     float spawn_y = player->pos.y - PLAYER_BULLET_HEIGHT * 0.5f;
-    Vector2 vel_up = {0.0f, -PLAYER_BULLET_SPEED};
+    Vector2 vel_up = {0.0f, -PLAYER_BULLET_SPEED}; // Direzione verticale verso l'alto
 
     return bullet_spawn(bullets,
                         (Vector2){center_x, spawn_y},
@@ -89,12 +91,13 @@ void bullets_update(aiv_vector_t *bullets, float dt)
             continue;
         }
 
+        // Aggiorna la posizione in base alla velocità
         b->pos.x += b->vel.x * dt;
         b->pos.y += b->vel.y * dt;
 
         if (bullet_is_offscreen(b))
         {
-            POOL_RELEASE(b, Bullet);
+            POOL_RELEASE(b, Bullet); // Restituisce lo slot al pool
         }
     }
 }
