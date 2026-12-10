@@ -1,6 +1,7 @@
 #include <time.h>
 
 #include "raylib.h"
+#include "audio.h"
 #include "game_config.h"
 #include "game_state.h"
 #include "input.h"
@@ -35,10 +36,12 @@ int main(void)
 
     GameState state;
     Renderer renderer;
+    AudioSystem audio;
 
     game_state_init(&state);
     game_state_set_seed(&state, (unsigned int)time(NULL));
     renderer_init(&renderer);
+    audio_init(&audio);
 
     while (!WindowShouldClose())
     {
@@ -46,12 +49,14 @@ int main(void)
         PlayerInput input = input_poll();
 
         game_state_update(&state, &input, dt);
+        audio_update(&audio, &state);
 
         BeginDrawing();
         renderer_draw(&renderer, &state);
         EndDrawing();
     }
 
+    audio_destroy(&audio);
     renderer_destroy(&renderer);
     game_state_destroy(&state);
     CloseWindow();

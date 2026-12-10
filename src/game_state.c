@@ -95,6 +95,7 @@ void game_state_reset(GameState *state)
     state->score = 0;
     state->wave = 1;
     state->elapsed_time = 0.0f;
+    state->audio_events = AUDIO_EVENT_NONE;
     state->paused = false;
 }
 
@@ -119,12 +120,15 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
         return;
     }
 
+    state->audio_events = AUDIO_EVENT_NONE;
+
     switch (state->screen)
     {
     case SCREEN_MENU:
         if (input->confirm)
         {
             activate_menu_button(state);
+            state->audio_events |= AUDIO_EVENT_UI_CONFIRM;
         }
 
         if (input->move_y != 0)
@@ -134,6 +138,7 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
             if (state->menu_timer <= 0.0f)
             {
                 state->main_menu_selected = (state->main_menu_selected + (int)input->move_y + MAIN_MENU_COUNT) % MAIN_MENU_COUNT;
+                state->audio_events |= AUDIO_EVENT_UI_SELECT;
 
                 printf("index: %d\n", state->main_menu_selected);
                 state->menu_timer = 0.5f; // un'azione al secondo
@@ -164,7 +169,10 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
                           dt);
 
         player_update(&state->player, input, dt);
-        player_try_shoot(&state->player, input, &state->bullets);
+        if (player_try_shoot(&state->player, input, &state->bullets))
+        {
+            state->audio_events |= AUDIO_EVENT_PLAYER_SHOOT;
+        }
         enemies_update(&state->enemies,
                        &state->bullets,
                        &state->player,
@@ -181,6 +189,7 @@ void game_state_update(GameState *state, const PlayerInput *input, float dt)
         if (input->confirm)
         {
             game_state_reset(state);
+            state->audio_events |= AUDIO_EVENT_UI_CONFIRM;
             state->screen = SCREEN_PLAYING;
         }
         break;

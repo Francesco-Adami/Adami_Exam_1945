@@ -121,6 +121,16 @@ typedef struct Island
     bool active;
 } Island;
 
+typedef enum AudioEventFlags
+{
+    AUDIO_EVENT_NONE         = 0,
+    AUDIO_EVENT_PLAYER_SHOOT = 1 << 0,
+    AUDIO_EVENT_EXPLOSION    = 1 << 1,
+    AUDIO_EVENT_PLAYER_HURT  = 1 << 2,
+    AUDIO_EVENT_UI_SELECT    = 1 << 3,
+    AUDIO_EVENT_UI_CONFIRM   = 1 << 4
+} AudioEventFlags;
+
 typedef enum
 {
     MENU_PLAY,

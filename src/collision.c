@@ -56,6 +56,7 @@ static void resolve_bullet_vs_bullet(GameState *state)
                                   (pb_center.y + eb_center.y) * 0.5f};
 
                 explosion_spawn(&state->explosions, impact);
+                state->audio_events |= AUDIO_EVENT_EXPLOSION;
                 POOL_RELEASE(pb, Bullet);
                 POOL_RELEASE(eb, Bullet);
                 break;
@@ -93,6 +94,7 @@ static void resolve_player_bullets_vs_enemies(GameState *state)
                 if (e->hp <= 0)
                 {
                     explosion_spawn(&state->explosions, rect_center(e->pos, e->w, e->h));
+                    state->audio_events |= AUDIO_EVENT_EXPLOSION;
                     add_score(state, e->score_value);
                     POOL_RELEASE(e, Enemy);
                 }
@@ -126,11 +128,16 @@ static void resolve_enemy_bullets_vs_player(GameState *state)
             bool lost_life = false;
 
             POOL_RELEASE(b, Bullet);
-            player_take_damage(&state->player, b->damage, &lost_life);
+            bool damaged = player_take_damage(&state->player, b->damage, &lost_life);
 
             if (lost_life)
             {
                 explosion_spawn(&state->explosions, player_center);
+                state->audio_events |= AUDIO_EVENT_EXPLOSION;
+            }
+            else if (damaged)
+            {
+                state->audio_events |= AUDIO_EVENT_PLAYER_HURT;
             }
 
             if (!state->player.active)
@@ -176,6 +183,7 @@ static void resolve_enemies_vs_player(GameState *state)
                 if (e->hp <= 0)
                 {
                     explosion_spawn(&state->explosions, enemy_center);
+                    state->audio_events |= AUDIO_EVENT_EXPLOSION;
                     add_score(state, e->score_value);
                     POOL_RELEASE(e, Enemy);
                 }
@@ -183,16 +191,22 @@ static void resolve_enemies_vs_player(GameState *state)
             else
             {
                 explosion_spawn(&state->explosions, enemy_center);
+                state->audio_events |= AUDIO_EVENT_EXPLOSION;
                 add_score(state, e->score_value);
                 POOL_RELEASE(e, Enemy);
             }
 
             bool lost_life = false;
-            player_take_damage(&state->player, ENEMY_COLLISION_DAMAGE, &lost_life);
+            bool damaged = player_take_damage(&state->player, ENEMY_COLLISION_DAMAGE, &lost_life);
 
             if (lost_life)
             {
                 explosion_spawn(&state->explosions, player_center);
+                state->audio_events |= AUDIO_EVENT_EXPLOSION;
+            }
+            else if (damaged)
+            {
+                state->audio_events |= AUDIO_EVENT_PLAYER_HURT;
             }
 
             if (!state->player.active)

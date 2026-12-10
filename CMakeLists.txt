@@ -61,6 +61,7 @@ target_include_directories(aiv_unit INTERFACE
 # Files depending on Raylib stay in the frontend target so unit tests remain
 # headless (add extra Raylib-only filenames here or place them in src/render/).
 set(FRONTEND_ONLY_FILES
+    "audio.c"
     "main.c"
     "input.c"
     "renderer.c"

@@ -11,6 +11,7 @@
 #include "game_config.h"
 #include "game_state.h"
 #include "game_utils.h"
+#include "player.h"
 #include "pool.h"
 
 static bool float_near(float a, float b, float eps)
@@ -694,6 +695,202 @@ AIV_UNIT_TEST(test_collisions_spawn_explosions)
     game_state_destroy(&state);
 }
 
+AIV_UNIT_TEST(test_audio_events_emitted_and_cleared)
+{
+    GameState state;
+    game_state_init(&state);
+
+    // 1. Menu select emits UI_SELECT
+    PlayerInput input = {0};
+    input.move_y = 1.0f;
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_UI_SELECT) != 0);
+
+    // 2. Menu confirm on MENU_PLAY emits UI_CONFIRM even after reset
+    state.main_menu_selected = MENU_PLAY;
+    input.move_y = 0.0f;
+    input.confirm = true;
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_INT_EQ(SCREEN_PLAYING, (int)state.screen);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_UI_CONFIRM) != 0);
+
+    // 3. Player shoot emits PLAYER_SHOOT; idle tick clears events
+    state.enemy_spawn_timer = 100.0f;
+    input.confirm = false;
+    input.shoot = true;
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_PLAYER_SHOOT) != 0);
+
+    input.shoot = false;
+    game_state_update(&state, &input, 0.016f);
+    AIV_UNIT_INT_EQ((int)AUDIO_EVENT_NONE, (int)state.audio_events);
+
+    // 4. Non-lethal enemy bullet hit emits PLAYER_HURT (not EXPLOSION)
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_PLAYER_HURT) != 0);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_EXPLOSION) == 0);
+
+    // 5. Lethal hit / enemy death emits EXPLOSION
+    state.audio_events = AUDIO_EVENT_NONE;
+    state.player.hp = 1;
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_EXPLOSION) != 0);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_memory_lifecycle_and_idempotent_destroy)
+{
+    aiv_vector_t zero_pool;
+    AIV_UNIT_TRUE(!pool_init(NULL, sizeof(int), 4));
+    AIV_UNIT_TRUE(!pool_init(&zero_pool, 0, 4));
+    AIV_UNIT_TRUE(pool_init(&zero_pool, sizeof(Bullet), 0));
+    AIV_UNIT_TRUE(zero_pool.items == NULL);
+    AIV_UNIT_TRUE(POOL_ACQUIRE(&zero_pool, Bullet) == NULL);
+    pool_destroy(&zero_pool);
+    pool_destroy(&zero_pool);
+
+    GameState state;
+    game_state_init(&state);
+
+    void *buf_bullets = state.bullets.items;
+    void *buf_enemies = state.enemies.items;
+    void *buf_explosions = state.explosions.items;
+    void *buf_powerups = state.powerups.items;
+    void *buf_islands = state.islands.items;
+
+    AIV_UNIT_TRUE(POOL_ACQUIRE(&state.bullets, Bullet) != NULL);
+    AIV_UNIT_TRUE(POOL_ACQUIRE(&state.enemies, Enemy) != NULL);
+    AIV_UNIT_TRUE(POOL_ACQUIRE(&state.explosions, Explosion) != NULL);
+    AIV_UNIT_TRUE(POOL_ACQUIRE(&state.powerups, PowerUp) != NULL);
+
+    game_state_reset(&state);
+
+    // Zero reallocations on reset; active counts cleared
+    AIV_UNIT_TRUE(state.bullets.items == buf_bullets);
+    AIV_UNIT_TRUE(state.enemies.items == buf_enemies);
+    AIV_UNIT_TRUE(state.explosions.items == buf_explosions);
+    AIV_UNIT_TRUE(state.powerups.items == buf_powerups);
+    AIV_UNIT_TRUE(state.islands.items == buf_islands);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.powerups, PowerUp));
+
+    // Destroy frees every pool and is safe if called twice
+    game_state_destroy(&state);
+    AIV_UNIT_TRUE(state.bullets.items == NULL && state.bullets.capacity == 0);
+    AIV_UNIT_TRUE(state.enemies.items == NULL && state.enemies.capacity == 0);
+    AIV_UNIT_TRUE(state.explosions.items == NULL && state.explosions.capacity == 0);
+    AIV_UNIT_TRUE(state.powerups.items == NULL && state.powerups.capacity == 0);
+    AIV_UNIT_TRUE(state.islands.items == NULL && state.islands.capacity == 0);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_null_and_negative_dt_defensive_guards)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    PlayerInput input = {0};
+    input.move_x = 1.0f;
+    input.shoot = true;
+
+    float start_x = state.player.pos.x;
+    float start_scroll = state.scroll_y;
+
+    game_state_update(&state, &input, -1.0f);
+    game_state_update(NULL, &input, 0.016f);
+    game_state_update(&state, NULL, 0.016f);
+    player_update(NULL, &input, 0.016f);
+    player_update(&state.player, &input, -0.5f);
+    AIV_UNIT_TRUE(!player_try_shoot(NULL, &input, &state.bullets));
+    AIV_UNIT_TRUE(!player_take_damage(NULL, 1, NULL));
+    AIV_UNIT_TRUE(!player_take_damage(&state.player, 0, NULL));
+    AIV_UNIT_TRUE(!player_take_damage(&state.player, -5, NULL));
+    bullets_update(&state.bullets, -0.5f);
+    enemies_update(&state.enemies, &state.bullets, &state.player, 1, &state.enemy_spawn_timer, &state.rng_state, -0.5f);
+    explosions_update(&state.explosions, -0.5f);
+    background_update(&state.islands, &state.island_spawn_timer, &state.scroll_y, &state.rng_state, -0.5f);
+    collisions_update(NULL);
+
+    AIV_UNIT_TRUE(float_near(state.player.pos.x, start_x, 0.01f));
+    AIV_UNIT_TRUE(float_near(state.scroll_y, start_scroll, 0.01f));
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_boss_collision_brief_invuln_without_control_lock)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+
+    Enemy *boss = enemy_spawn(&state.enemies, ENEMY_BOSS, state.player.pos);
+    AIV_UNIT_TRUE(boss != NULL);
+    int initial_boss_hp = boss->hp;
+
+    collisions_update(&state);
+
+    // Boss takes collision damage and survives; player gets brief invuln without control lock
+    AIV_UNIT_TRUE(boss->active);
+    AIV_UNIT_INT_EQ(initial_boss_hp - PLAYER_COLLISION_DAMAGE, boss->hp);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_COLLISION_DAMAGE, state.player.hp);
+    AIV_UNIT_TRUE(state.player.invuln_timer > 0.0f);
+    AIV_UNIT_TRUE(float_near(state.player.control_lock_timer, 0.0f, 0.001f));
+
+    // Immediate next frame collision is ignored while invuln_timer > 0
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP - ENEMY_COLLISION_DAMAGE, state.player.hp);
+
+    game_state_destroy(&state);
+}
+
+AIV_UNIT_TEST(test_game_over_restart_clears_pools_and_preserves_highscore)
+{
+    GameState state;
+    game_state_init(&state);
+    state.screen = SCREEN_PLAYING;
+    state.score = 750;
+    state.high_score = 750;
+
+    enemy_spawn(&state.enemies, ENEMY_FIGHTER, (Vector2){10.0f, 10.0f});
+    explosion_spawn(&state.explosions, (Vector2){50.0f, 50.0f});
+
+    state.player.lives = 1;
+    state.player.hp = 1;
+    bullet_spawn_enemy(&state.bullets,
+                       (Vector2){state.player.pos.x + 10.0f, state.player.pos.y + 10.0f},
+                       (Vector2){0.0f, ENEMY_BULLET_SPEED});
+    collisions_update(&state);
+    AIV_UNIT_INT_EQ(SCREEN_GAME_OVER, (int)state.screen);
+
+    PlayerInput input = {0};
+    input.confirm = true;
+    game_state_update(&state, &input, 0.016f);
+
+    AIV_UNIT_INT_EQ(SCREEN_PLAYING, (int)state.screen);
+    AIV_UNIT_TRUE((state.audio_events & AUDIO_EVENT_UI_CONFIRM) != 0);
+    AIV_UNIT_INT_EQ(0, state.score);
+    AIV_UNIT_INT_EQ(750, state.high_score);
+    AIV_UNIT_INT_EQ(PLAYER_START_LIVES, state.player.lives);
+    AIV_UNIT_INT_EQ(PLAYER_MAX_HP, state.player.hp);
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.bullets, Bullet));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.enemies, Enemy));
+    AIV_UNIT_INT_EQ(0, (int)POOL_COUNT_ACTIVE(&state.explosions, Explosion));
+
+    game_state_destroy(&state);
+}
+
 AIV_UNIT_RUNNER(
     test_screen_config,
     test_aiv_vector_basic,
@@ -716,4 +913,9 @@ AIV_UNIT_RUNNER(
     test_collision_enemy_bullet_vs_player_and_life_loss,
     test_collision_enemy_vs_player,
     test_explosion_animation_and_release,
-    test_collisions_spawn_explosions);
+    test_collisions_spawn_explosions,
+    test_audio_events_emitted_and_cleared,
+    test_memory_lifecycle_and_idempotent_destroy,
+    test_null_and_negative_dt_defensive_guards,
+    test_boss_collision_brief_invuln_without_control_lock,
+    test_game_over_restart_clears_pools_and_preserves_highscore);

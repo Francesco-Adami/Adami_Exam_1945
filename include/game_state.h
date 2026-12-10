@@ -23,6 +23,7 @@ typedef struct GameState
     float island_spawn_timer;
     float enemy_spawn_timer;
     unsigned int rng_state;
+    unsigned int audio_events;
     bool paused;
     int main_menu_selected;
     float menu_timer;

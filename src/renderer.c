@@ -6,6 +6,7 @@
 #include "background.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static void draw_main_menu(const Renderer *renderer, int main_menu_selected)
 {
@@ -56,17 +57,17 @@ static void draw_play_background(const Renderer *renderer, const GameState *stat
 
 static void draw_player_hud(const Renderer *renderer, const GameState *state)
 {
-    float y = SCREEN_HEIGHT - HUD_HEIGHT;
+    float y = (float)SCREEN_HEIGHT - HUD_HEIGHT;
 
     // Sfondo grigio scuro a tutta larghezza
-    DrawRectangle(0, y, SCREEN_WIDTH, HUD_HEIGHT, DARKGRAY);
+    DrawRectangle(0, (int)y, SCREEN_WIDTH, (int)HUD_HEIGHT, DARKGRAY);
 
     // bordo chiaro sottile attorno al pannello
-    DrawRectangleLines(0, y, SCREEN_WIDTH, HUD_HEIGHT, GRAY);
+    DrawRectangleLines(0, (int)y, SCREEN_WIDTH, (int)HUD_HEIGHT, GRAY);
 
     // PLAYER ICON
     float right_margin = 15.0f;
-    float sprite_pos_x = SCREEN_WIDTH - ATLAS_RECTS[PLANE_HUD_ICON].width - right_margin;
+    float sprite_pos_x = (float)SCREEN_WIDTH - ATLAS_RECTS[PLANE_HUD_ICON].width - right_margin;
     float sprite_pos_y = y + (HUD_HEIGHT - ATLAS_RECTS[PLANE_HUD_ICON].height) / 2.0f;
     draw_sprite(renderer->atlas, PLANE_HUD_ICON, (Vector2){sprite_pos_x, sprite_pos_y});
 
@@ -74,9 +75,9 @@ static void draw_player_hud(const Renderer *renderer, const GameState *state)
     float left_margin = 5.0f;
     float icons_padding = 2.0f;
     sprite_pos_y = y + 4.0f;
-    for (size_t i = 0; i < state->player.lives; ++i)
+    for (int i = 0; i < state->player.lives; ++i)
     {
-        sprite_pos_x = ATLAS_RECTS[PLAYER_LIFE_ICON].width + left_margin + icons_padding * i + ATLAS_RECTS[PLAYER_LIFE_ICON].width * i;
+        sprite_pos_x = ATLAS_RECTS[PLAYER_LIFE_ICON].width + left_margin + (icons_padding + ATLAS_RECTS[PLAYER_LIFE_ICON].width) * (float)i;
         draw_sprite(renderer->atlas, PLAYER_LIFE_ICON, (Vector2){sprite_pos_x, sprite_pos_y});
     }
 
@@ -88,9 +89,9 @@ static void draw_player_hud(const Renderer *renderer, const GameState *state)
     sprite_pos_x += 2.0f; // offset X per stare dentro la health bar
     sprite_pos_y += 2.0f; // offset Y per stare dentro la health bar
 
-    for (size_t i = 0; i < state->player.hp && i < 18; i++) // 18 è il max di pezzi di health bar
+    for (int i = 0; i < state->player.hp && i < PLAYER_MAX_HP; ++i)
     {
-        float new_sprite_pos_x = sprite_pos_x + ATLAS_RECTS[LIFE_BAR_FULL].width * i;
+        float new_sprite_pos_x = sprite_pos_x + ATLAS_RECTS[LIFE_BAR_FULL].width * (float)i;
         draw_sprite_tinted(renderer->atlas, LIFE_BAR_FULL, (Vector2){new_sprite_pos_x, sprite_pos_y}, BLUE);
     }
 
@@ -101,7 +102,7 @@ static void draw_player_hud(const Renderer *renderer, const GameState *state)
 
     sprite_pos_x = 220.0f;
     sprite_pos_y = y + ATLAS_RECTS[SCORE_TEXT].height + 10.0f;
-    DrawText(TextFormat("%d", state->score), sprite_pos_x, sprite_pos_y, 18, YELLOW);
+    DrawText(TextFormat("%d", state->score), (int)sprite_pos_x, (int)sprite_pos_y, 18, YELLOW);
 }
 
 static void draw_enemy(const Renderer *renderer, const Enemy *enemy)
@@ -230,9 +231,9 @@ void renderer_init(Renderer *renderer)
         return;
     }
 
-    renderer->initialized = true;
-
+    memset(renderer, 0, sizeof(*renderer));
     renderer->atlas = LoadTexture("assets/1945_atlas.png");
+    renderer->initialized = IsTextureValid(renderer->atlas);
 }
 
 void renderer_destroy(Renderer *renderer)
@@ -242,9 +243,12 @@ void renderer_destroy(Renderer *renderer)
         return;
     }
 
-    renderer->initialized = false;
+    if (IsTextureValid(renderer->atlas))
+    {
+        UnloadTexture(renderer->atlas);
+    }
 
-    UnloadTexture(renderer->atlas);
+    memset(renderer, 0, sizeof(*renderer));
 }
 
 void renderer_draw(const Renderer *renderer, const GameState *state)
