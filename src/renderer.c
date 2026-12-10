@@ -10,8 +10,14 @@
 
 static void draw_main_menu(const Renderer *renderer, int main_menu_selected)
 {
+    // 1945 splash image
+    float splash_image_x = SCREEN_WIDTH / 2.0f - ATLAS_RECTS[SPLASH_IMAGE_1945].width / 2.0f;
+    float splash_image_y = 40.0f;
+    draw_sprite(renderer->atlas, SPLASH_IMAGE_1945, (Vector2){splash_image_x, splash_image_y});
+
+    // menu buttons
     float buttons_x = SCREEN_WIDTH / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].width / 2.0f;
-    float buttons_y = SCREEN_HEIGHT / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].height / 2.0f;
+    float buttons_y = SCREEN_HEIGHT / 2.0f - ATLAS_RECTS[MAIN_MENU_BUTTONS].height / 2.0f + splash_image_y;
 
     int cursor_selector = 18 * main_menu_selected; // 18 è il valore di pixel tra una scritta e l'altra nel menu
 
@@ -27,7 +33,7 @@ static void draw_play_background(const Renderer *renderer, const GameState *stat
     {
         for (int y = offset_y - 32; y < SCREEN_HEIGHT - (int)HUD_HEIGHT; y += 32)
         {
-            draw_sprite(renderer->atlas, BACKGROUND_0, (Vector2){(float)i, (float)y});
+            draw_sprite(renderer->atlas, BACKGROUND, (Vector2){(float)i, (float)y});
         }
     }
 

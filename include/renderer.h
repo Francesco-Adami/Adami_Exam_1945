@@ -11,8 +11,17 @@ typedef struct Renderer
     Texture2D atlas;
 } Renderer;
 
+/// @brief 
+/// @param renderer 
 void renderer_init(Renderer *renderer);
+
+/// @brief 
+/// @param renderer 
 void renderer_destroy(Renderer *renderer);
+
+/// @brief 
+/// @param renderer 
+/// @param state 
 void renderer_draw(const Renderer *renderer, const GameState *state);
 
 #endif // RENDERER_H
